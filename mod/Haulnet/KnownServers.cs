@@ -31,7 +31,8 @@ internal sealed class KnownServer
 internal static class KnownServers
 {
     private const int MaxRecent = 5;
-    private const int MaxNameLength = 32;
+    // Long enough for a descriptive community name; the region page shrinks, wraps and cuts what does not fit (#44).
+    private const int MaxNameLength = 64;
 
     /// <summary>Saved servers first, then recent ones that are not saved.</summary>
     public static List<KnownServer> All()

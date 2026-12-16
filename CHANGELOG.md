@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Server names can be up to 64 characters long instead of 32: names from a server list, saved servers and the
+  server's own name.
+
+### Fixed
+
+- A long server name on the HAULNET tab no longer runs under the ping: it wraps and shrinks to fit left of it.
+
 ## [0.4.3] - 2026-11-18
 
 Bundled LuxonServer: v1.5 (unchanged).
