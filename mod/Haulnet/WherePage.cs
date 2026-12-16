@@ -40,6 +40,10 @@ internal static class WherePage
     private const string CodeAddress = "haulnet:address";
     private const string CodeRow = "haulnet:row:";
     private const float RowStep = 32f;
+
+    // Space between a row's name and its ping text, in the row's units (the prefab's row is 260 wide).
+    private const float NamePingGap = 8f;
+
     private const float CheckTimeoutSeconds = 6f;
 
     // How long finished checks wait for the monitor's uptime before they are shown without it.
@@ -340,11 +344,38 @@ internal static class WherePage
         element.textPing.text = hint;
         element.textPing.alignment = TextAlignmentOptions.MidlineRight;
         element.textPing.color = hintColor;
+        KeepNameLeftOfPing(element, hint);
         element.parentPage = page;
         RegionCode!(element) = code;
         HaulnetObjects.Add(element.gameObject);
         pos.y -= RowStep;
         return element;
+    }
+
+    /// <summary>
+    /// In the game's row prefab the name and the ping text cover the same width; the game's region names are short
+    /// enough to stay clear of the ping, ours are not (haulnet-repo #42). A right margin as wide as the widest hint the
+    /// row can show keeps the name left of it, so the prefab's auto-sizing and wrapping shrink a long name instead.
+    /// Fixed per row, so the name does not change size when the hint changes.
+    /// </summary>
+    private static void KeepNameLeftOfPing(MenuElementRegion element, string hint)
+    {
+        try
+        {
+            var ping = element.textPing;
+            var widest = new[] { hint, Text.Checking, Text.HintUpdating, Text.HintFull, Text.Ping(">999") }
+                .Where(s => s.Length > 0)
+                .Max(s => ping.GetPreferredValues(s).x);
+            var name = element.textName;
+            var reserve = Mathf.Min(widest + NamePingGap, name.rectTransform.rect.width / 2f);
+            name.margin = new Vector4(name.margin.x, name.margin.y, reserve, name.margin.w);
+            name.overflowMode = TextOverflowModes.Ellipsis; // Cut text shows that it was cut.
+        }
+        catch (Exception e)
+        {
+            // TextMeshPro changed: the row works as before, a long name may overlap the ping.
+            Plugin.Log.LogDebug($"Row name width not limited: {e.Message}");
+        }
     }
 
     /// <summary>A section title: a plain copy of a row's name text, not selectable.</summary>
