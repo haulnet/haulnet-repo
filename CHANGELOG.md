@@ -18,6 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The server started for "On my PC" is LuxonServer v1.6.1 instead of v1.5. It no longer gets stuck dropping messages
+  when a game sends many of them at once, which could freeze a session, for example when returning to the lobby with
+  some mods.
 - A long server name on the HAULNET tab no longer runs under the ping: it wraps and shrinks to fit left of it.
 - The HAULNET list scrolls right away; before, it could not be scrolled until the Photon Cloud regions had loaded.
 

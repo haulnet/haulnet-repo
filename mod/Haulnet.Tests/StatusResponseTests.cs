@@ -7,7 +7,7 @@ namespace Haulnet.Tests;
 public class StatusResponseTests
 {
     private const string Body =
-        "{\"haulnet_server\":\"0.1.1\",\"luxon\":\"v1.5\",\"name\":\"moscow-1\",\"rooms\":0,\"players\":0," +
+        "{\"haulnet_server\":\"0.1.1\",\"luxon\":\"v1.6.1\",\"name\":\"moscow-1\",\"rooms\":0,\"players\":0," +
         "\"max_rooms\":20,\"max_players\":120,\"cpu_busy\":0,\"accepting\":true,\"draining\":false,\"uptime_s\":12624}";
 
     // Headers as sent by haulnet-server 0.1.1 (moscow-1, 2026-11-14).

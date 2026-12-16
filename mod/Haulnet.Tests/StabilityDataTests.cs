@@ -12,7 +12,7 @@ public class StabilityDataTests
          "monitor": {"location": "Moscow, RU", "interval_s": 60, "offline_after": 3, "address_family": "IPv4"},
          "servers": [
           {"id": "europe-moscow-1", "state": "online", "connect_ms": 0.6, "compatible": true,
-           "status": {"haulnet_server": "0.1.1", "luxon": "v1.5", "players": 0, "accepting": true},
+           "status": {"haulnet_server": "0.1.1", "luxon": "v1.6.1", "players": 0, "accepting": true},
            "uptime": {"24h": 1.0, "7d": 1.0, "30d": 1.0}},
           {"id": "asia-vladivostok-1", "state": "online",
            "uptime": {"24h": 0.95, "7d": 0.99, "30d": 0.995}},
