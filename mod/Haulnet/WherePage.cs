@@ -781,6 +781,13 @@ internal static class WherePage
         }
 
         SetPing(ping, status.PingMs);
+        if (!status.HasStatus)
+        {
+            // Only the machine answered: without the status endpoint a stopped server looks the same as a running
+            // plain LuxonServer (the game port gives no answer either way). Grey marks the ping as unconfirmed
+            // instead of claiming a good connection (haulnet-repo #47).
+            ping.color = Grey;
+        }
     }
 
     /// <summary>Same thresholds and colours as the game's region rows.</summary>
