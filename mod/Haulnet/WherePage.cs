@@ -206,6 +206,16 @@ internal static class WherePage
             page.scrollCanvasGroup.alpha = 1f;
         }
 
+        // MenuPageRegions.GetRegions enables the scroll box only after the Photon rows are in; until then its Update
+        // does not run and the HAULNET list cannot scroll (haulnet-repo #46). Enabling it now makes its Start run on
+        // the next frame; Start measures hidden rows too, so the visible ones are measured again after it. The game's
+        // own enable later changes nothing.
+        if (page.menuScrollBox != null && !page.menuScrollBox.enabled)
+        {
+            page.menuScrollBox.enabled = true;
+            Plugin.Runner.StartCoroutine(RecalculateNextFrame());
+        }
+
         Plugin.Runner.StartCoroutine(Registry.Refresh(changed =>
         {
             if (changed && _page == page && page != null)
@@ -553,6 +563,12 @@ internal static class WherePage
     private static bool LoadingFinished(MenuPageRegions page) =>
         page.transformStartPosition.parent.Cast<Transform>()
             .Any(t => !Untouched.Contains(t) && t.GetComponent<MenuElementRegion>() is { } r && !(RegionCode!(r) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal));
+
+    private static IEnumerator RecalculateNextFrame()
+    {
+        yield return null;
+        Recalculate();
+    }
 
     private static void Recalculate()
     {

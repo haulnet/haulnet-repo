@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - A long server name on the HAULNET tab no longer runs under the ping: it wraps and shrinks to fit left of it.
+- The HAULNET list scrolls right away; before, it could not be scrolled until the Photon Cloud regions had loaded.
 
 ## [0.4.3] - 2026-11-18
 
