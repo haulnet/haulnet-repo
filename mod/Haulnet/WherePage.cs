@@ -877,7 +877,10 @@ internal static class WherePage
                 return;
             }
 
-            Session.ChooseServer(row.Chosen.Address, row.Chosen.DisplayName);
+            // The list's name wins: its operator chose it and the player clicked it. The server's own name only
+            // fills in when the list gives none (haulnet-repo #43).
+            var cityServerName = row.Chosen.DisplayName.Length > 0 ? row.Chosen.DisplayName : row.Status?.Name ?? "";
+            Session.ChooseServer(row.Chosen.Address, cityServerName);
             Continue(page);
             return;
         }

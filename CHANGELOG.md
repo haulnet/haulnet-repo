@@ -10,6 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Server names can be up to 64 characters long instead of 32: names from a server list, saved servers and the
   server's own name.
+- When a server list gives a server no name, the lobby shows the name the server reports about itself instead of
+  only its address. A name in the list still takes precedence.
 
 ### Fixed
 
