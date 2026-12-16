@@ -5,7 +5,7 @@ packages next to the component.
 
 | Component | Version | License | Source | Redistributed in |
 |---|---|---|---|---|
-| LuxonServer | v1.5 (`luxon_server.msvc.release.exe`, SHA-256 pinned in `mod/Haulnet/Haulnet.csproj`) | BSD-3-Clause | https://github.com/niansa/LuxonServer | Mod package, `server/` folder, with its license as `LuxonServer-LICENSE.txt` |
+| LuxonServer | v1.6.1 (`luxon_server.msvc.release.exe`, SHA-256 pinned in `mod/Haulnet/Haulnet.csproj`) | BSD-3-Clause | https://github.com/niansa/LuxonServer | Mod package, `server/` folder, with its license as `LuxonServer-LICENSE.txt` |
 
 The LuxonServer binary contains these libraries; their notices and full license texts ship next to it as
 `server/LuxonServer-THIRD_PARTY_NOTICES.txt` (source: `mod/Haulnet/LuxonServer-THIRD_PARTY_NOTICES.txt`):

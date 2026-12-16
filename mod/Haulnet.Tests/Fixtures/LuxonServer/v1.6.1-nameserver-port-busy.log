@@ -1,0 +1,8 @@
+[2026-12-17 02:35:52.690] [ServerManager] [info] Config looks alright, setting up accordingly
+[2026-12-17 02:35:52.690] [ServerManager] [info] Setting up GameServer on port 28002
+[2026-12-17 02:35:52.690] [ServerManager] [info] Starting GameServer on port 28002
+[2026-12-17 02:35:52.691] [ServerManager] [info] Setting up MasterServer on port 28001
+[2026-12-17 02:35:52.691] [ServerManager] [info] Starting MasterServer on port 28001
+[2026-12-17 02:35:52.691] [ServerManager] [info] Setting up NameServer on port 28000
+[2026-12-17 02:35:52.691] [ServerManager] [info] Starting NameServer on port 28000
+[2026-12-17 02:35:52.692] [ServerManager] [error] Failed to bind NameServer to port 28000!

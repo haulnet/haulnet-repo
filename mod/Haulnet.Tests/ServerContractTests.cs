@@ -6,7 +6,7 @@ using Xunit;
 namespace Haulnet.Tests;
 
 /// <summary>
-/// What the mod writes for LuxonServer and reads back from it. The fixtures are recorded output of the niansa v1.5
+/// What the mod writes for LuxonServer and reads back from it. The fixtures are recorded output of the niansa v1.6.1
 /// release the mod ships, started on Windows with <c>host-config-28000.yml</c>, the file the mod wrote in the game
 /// for "On my PC" on UDP 28000.
 /// </summary>
@@ -26,7 +26,7 @@ public class ServerContractTests
     }
 
     // LuxonServer refuses to start on a key it does not know (ValidateAllowedKeys and the top-level switch in
-    // src/server_manager.cpp); these are the keys it accepted in v1.5.
+    // src/server_manager.cpp); these are the keys it accepted in v1.5 and v1.6.1.
     [Fact]
     public void ConfigUsesOnlyKeysTheServerAccepts()
     {
@@ -63,19 +63,19 @@ public class ServerContractTests
     [Fact]
     public void StartReportsRunningOnceAndNoProblem()
     {
-        var lines = Lines("v1.5-start.log");
+        var lines = Lines("v1.6.1-start.log");
 
         Assert.Single(lines, l => ServerOutput.IsRunningLine(l, 28000));
         Assert.DoesNotContain(lines, l => ServerOutput.Classify(l) is ServerLineLevel.Error or ServerLineLevel.Warning);
         Assert.False(lines.Any(l => ServerOutput.IsRunningLine(l, 27000)), "another port's line must not count");
     }
 
-    // With the NameServer port taken, v1.5 prints the "running" line before the failure (it comes before the bind)
+    // With the NameServer port taken, v1.6.1 (as v1.5) prints the "running" line before the failure (it comes before the bind)
     // and then keeps running. The mod therefore checks the ports itself first (HostServer.FindBusyPort).
     [Fact]
     public void BusyPortIsLoggedAfterTheRunningLine()
     {
-        var lines = Lines("v1.5-nameserver-port-busy.log");
+        var lines = Lines("v1.6.1-nameserver-port-busy.log");
         var running = Array.FindIndex(lines, l => ServerOutput.IsRunningLine(l, 28000));
         var failed = Array.FindIndex(lines, l => l.Contains("Failed to bind NameServer to port 28000!"));
 

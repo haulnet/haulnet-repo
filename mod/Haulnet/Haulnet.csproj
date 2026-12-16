@@ -60,9 +60,9 @@
     build time and verified by SHA-256. It is shipped in the mod package under server/ and never committed.
   -->
   <PropertyGroup>
-    <LuxonVersion>v1.5</LuxonVersion>
+    <LuxonVersion>v1.6.1</LuxonVersion>
     <LuxonAsset>luxon_server.msvc.release.exe</LuxonAsset>
-    <LuxonSha256>D5B272F49B21757D36094F30F986E4F4D2F1502EEC79BE33CE998EA19FFF3286</LuxonSha256>
+    <LuxonSha256>75B73A0884D883ACF9D4FAAE69F27F8FBD0BB3F2089D8717F6428E2B1D9B80CA</LuxonSha256>
     <LuxonLicenseSha256>87CA0810C9A251D379CA432FDCDE1B8168E4F172A474B46A32BE2386E022E766</LuxonLicenseSha256>
     <LuxonCacheDir>$(MSBuildThisFileDirectory)obj\luxon\$(LuxonVersion)\</LuxonCacheDir>
   </PropertyGroup>
