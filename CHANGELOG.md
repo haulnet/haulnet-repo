@@ -12,8 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   server's own name.
 - When a server list gives a server no name, the lobby shows the name the server reports about itself instead of
   only its address. A name in the list still takes precedence.
-- A saved or recent server whose status endpoint does not answer shows its ping in grey: only the machine answered,
-  so Haulnet cannot confirm that a game server is running there.
+- A saved or recent server whose status endpoint does not answer shows a grey dash instead of a ping: only the
+  machine answered, so Haulnet cannot confirm that a game server is running there. A red dash still means the game
+  server is known not to run.
 
 ### Fixed
 
