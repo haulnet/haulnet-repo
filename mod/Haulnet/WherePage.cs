@@ -780,14 +780,17 @@ internal static class WherePage
             return;
         }
 
-        SetPing(ping, status.PingMs);
         if (!status.HasStatus)
         {
             // Only the machine answered: without the status endpoint a stopped server looks the same as a running
-            // plain LuxonServer (the game port gives no answer either way). Grey marks the ping as unconfirmed
-            // instead of claiming a good connection (haulnet-repo #47).
+            // plain LuxonServer (the game port gives no answer either way), and the machine's ping says nothing about
+            // the game server. A grey dash: unconfirmed, unlike the red dash of a server known not to run (#47).
+            ping.text = Text.NoPing;
             ping.color = Grey;
+            return;
         }
+
+        SetPing(ping, status.PingMs);
     }
 
     /// <summary>Same thresholds and colours as the game's region rows.</summary>
