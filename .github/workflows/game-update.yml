@@ -1,0 +1,99 @@
+name: Game update
+
+# Notices a R.E.P.O. update on Steam. CI compiles against reference assemblies of one Steam build (the tag in
+# tools/gamerefs/gamerefs.lock); when the public build moves on, this opens an issue that says how to refresh them,
+# and closes it once the pin matches again. It reads only public app info, with SteamCMD's anonymous login: no
+# account, no game files, no secrets. Making the new reference assemblies needs the game and stays on a
+# maintainer's PC (tools/gamerefs_update.py refresh).
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  # A change to the check itself runs it once, without touching issues.
+  pull_request:
+    paths:
+      - .github/workflows/game-update.yml
+      - tools/gamerefs_update.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-update
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Public Steam build
+        id: steam
+        shell: bash
+        run: |
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y lib32gcc-s1 >/dev/null
+          mkdir -p "$RUNNER_TEMP/steamcmd"
+          curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$RUNNER_TEMP/steamcmd"
+          # SteamCMD updates itself on its first start and then sometimes prints no app info: try a few times.
+          for attempt in 1 2 3 4; do
+            "$RUNNER_TEMP/steamcmd/steamcmd.sh" +login anonymous +app_info_update 1 +app_info_print 3241660 +quit \
+              > "$RUNNER_TEMP/appinfo.txt" 2>&1 || true
+            if python tools/gamerefs_update.py check "$RUNNER_TEMP/appinfo.txt" > "$RUNNER_TEMP/result.txt"; then
+              cat "$RUNNER_TEMP/result.txt" | tee -a "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 15
+          done
+          tail -n 20 "$RUNNER_TEMP/appinfo.txt"
+          echo "::error::SteamCMD gave no build id for app 3241660"
+          exit 1
+      - name: Summary
+        shell: bash
+        env:
+          BUILD: ${{ steps.steam.outputs.build }}
+          PINNED: ${{ steps.steam.outputs.pinned }}
+          OUTDATED: ${{ steps.steam.outputs.outdated }}
+        run: |
+          if [ "$OUTDATED" = true ]; then
+            echo "R.E.P.O. public Steam build $BUILD; CI builds against $PINNED: the reference assemblies are out of date." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "R.E.P.O. public Steam build $BUILD matches the pin $PINNED." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Issue
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.steam.outputs.build }}
+          PINNED: ${{ steps.steam.outputs.pinned }}
+          OUTDATED: ${{ steps.steam.outputs.outdated }}
+        run: |
+          prefix="R.E.P.O. updated: Steam build"
+          title="$prefix $BUILD"
+          # Close what no longer applies: an issue for an older build, or any once the pin caught up.
+          gh issue list --state open --search "\"$prefix\" in:title" --json number,title --limit 50 \
+            --jq '.[] | "\(.number)\t\(.title)"' | while IFS=$'\t' read -r number existing; do
+            case "$existing" in "$prefix"*) ;; *) continue ;; esac
+            if [ "$OUTDATED" != true ] || [ "$existing" != "$title" ]; then
+              gh issue close "$number" --comment "CI now builds against \`$PINNED\`; the public Steam build is $BUILD."
+            fi
+          done
+          [ "$OUTDATED" = true ] || exit 0
+          open="$(gh issue list --state open --search "\"$title\" in:title" --json title --jq "[.[] | select(.title == \"$title\")] | length")"
+          [ "$open" = 0 ] || exit 0
+          gh issue create --title "$title" --body "$(cat <<EOF
+          The public Steam branch of R.E.P.O. is on build $BUILD. CI and releases still compile against the reference assemblies of \`$PINNED\` (\`tools/gamerefs/gamerefs.lock\`).
+
+          A maintainer with the game installed: let Steam update it, note the version the main menu shows, then from the repository root:
+
+          \`\`\`
+          python tools/gamerefs_update.py refresh --game-version <version in the main menu> --store <clone of the reference store>
+          \`\`\`
+
+          It makes the reference assemblies, stores them under \`b$BUILD\` and opens the pull request that changes the pin. Its CI is the compile check against the new game. This issue closes itself once the pin matches the public build.
+          EOF
+          )"
