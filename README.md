@@ -142,6 +142,16 @@ in a private repository and are never published:
 dotnet run --project tools/gamerefs -c Release -- "<GameDir>" <empty folder> --game-version <version in the main menu>
 ```
 
+The [game update workflow](.github/workflows/game-update.yml) checks every day which build of the game Steam
+serves. When it no longer matches the pin in `tools/gamerefs/gamerefs.lock`, it opens an issue, and it closes that
+issue once the pin catches up. The check reads only public app info and needs no account. After the game updates,
+one command on the maintainer's PC makes the reference assemblies, stores them and opens the pull request that
+changes the pin. The CI of that pull request is the compile check against the new game:
+
+```bash
+python tools/gamerefs_update.py refresh --game-version <version in the main menu> --store <clone of the reference store>
+```
+
 ## Translations
 
 Haulnet follows the game's language. Its own texts exist in English, Russian and Ukrainian; other languages show
