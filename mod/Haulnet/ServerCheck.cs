@@ -21,6 +21,7 @@ internal static class ServerCheck
 {
     public const int StatusPort = ServerAddress.DefaultStatusPort;
     private const int TimeoutMs = 1500;
+    private const int UnusedAddressTimeoutMs = 500;
     private const int MaxStatusBytes = 64 * 1024;
 
     /// <summary>
@@ -54,6 +55,12 @@ internal static class ServerCheck
         status.Resolved = true;
         var probe = StartPortProbe(address, ip);
         status.IcmpMs = Ping(ip);
+        if (ServerStatus.ShouldCheckIcmpSource(ip, status.IcmpMs) && UnusedAddressAnswers(ip.AddressFamily))
+        {
+            status.IcmpAnsweredLocally = true;
+            Plugin.Log.LogInfo($"Server {address}: ICMP answered in {status.IcmpMs} ms, but so did an address nobody uses: a VPN client in TUN mode answers pings itself. Using the status answer time.");
+        }
+
         ReadStatus(address, ip, statusPort, status);
         status.GamePortClosed = FinishPortProbe(address, probe, status.PingMs);
         return status;
@@ -170,6 +177,25 @@ internal static class ServerCheck
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// One ICMP echo to a documentation address (192.0.2.1, RFC 5737; 2001:db8::1, RFC 3849): no host on the internet
+    /// answers it, so an answer comes from this PC, from a VPN client that intercepts ICMP in TUN mode. Asked only for
+    /// suspiciously fast servers (<see cref="ServerStatus.ShouldCheckIcmpSource"/>); costs at most the timeout.
+    /// </summary>
+    private static bool UnusedAddressAnswers(AddressFamily family)
+    {
+        var unused = IPAddress.Parse(family == AddressFamily.InterNetworkV6 ? "2001:db8::1" : "192.0.2.1");
+        try
+        {
+            using var ping = new Ping();
+            return ping.Send(unused, UnusedAddressTimeoutMs)?.Status == IPStatus.Success;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>

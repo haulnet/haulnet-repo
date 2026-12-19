@@ -23,6 +23,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Friends who join a game hosted on a server running on the host's own PC ("This PC", or `127.0.0.1` typed) now
   connect to the host's PC instead of trying `127.0.0.1` on their own; they reach it the same way as "On my PC".
+- With a VPN client in TUN mode on (for example Happ), the HAULNET tab showed every server at 1 ms and
+  ranked them at random: such a client answers pings itself. Haulnet now notices this and shows the time the server
+  takes to answer through the VPN instead; a server without a status endpoint shows a grey dash.
 
 - The server started for "On my PC" is LuxonServer v1.6.1 instead of v1.5. It no longer gets stuck dropping messages
   when a game sends many of them at once, which could freeze a session, for example when returning to the lobby with
