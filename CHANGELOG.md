@@ -6,8 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+Bundled LuxonServer: v1.6.1 (was v1.5).
+
 ### Changed
 
+- The server started for "On my PC" is LuxonServer v1.6.1 instead of v1.5. It no longer gets stuck dropping messages
+  when a game sends many of them at once, which could freeze a session, for example when returning to the lobby with
+  some mods.
 - Server names can be up to 64 characters long instead of 32: names from a server list, saved servers and the
   server's own name.
 - When a server list gives a server no name, the lobby shows the name the server reports about itself instead of
@@ -26,10 +33,6 @@ adheres to [Semantic Versioning](https://semver.org/).
 - With a VPN client in TUN mode on (for example Happ), the HAULNET tab showed every server at 1 ms and
   ranked them at random: such a client answers pings itself. Haulnet now notices this and shows the time the server
   takes to answer through the VPN instead; a server without a status endpoint shows a grey dash.
-
-- The server started for "On my PC" is LuxonServer v1.6.1 instead of v1.5. It no longer gets stuck dropping messages
-  when a game sends many of them at once, which could freeze a session, for example when returning to the lobby with
-  some mods.
 - A long server name on the HAULNET tab no longer runs under the ping: it wraps and shrinks to fit left of it.
 - The HAULNET list scrolls right away; before, it could not be scrolled until the Photon Cloud regions had loaded.
 
@@ -113,7 +116,8 @@ First public release (GitHub). Release notes as published: https://github.com/ha
   uptime the public server monitor measured over the last day and week; a server with outages moves down and is
   picked less often inside its city. Without monitor data the order follows ping alone.
 
-[Unreleased]: https://github.com/haulnet/haulnet-repo/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/haulnet/haulnet-repo/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/haulnet/haulnet-repo/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/haulnet/haulnet-repo/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/haulnet/haulnet-repo/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/haulnet/haulnet-repo/compare/v0.4.0...v0.4.1
