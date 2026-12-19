@@ -15,8 +15,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 - A saved or recent server whose status endpoint does not answer shows a grey dash instead of a ping: only the
   machine answered, so Haulnet cannot confirm that a game server is running there. A red dash still means the game
   server is known not to run.
+- A server list for `[Servers] RegistryUrl` no longer needs cities: a server without a city gets a row of its own,
+  named by its `display_name`. Lists grouped by city work as before, and servers left out of a list because of a
+  bad host or port are now named in the log.
 
 ### Fixed
+
+- Friends who join a game hosted on a server running on the host's own PC ("This PC", or `127.0.0.1` typed) now
+  connect to the host's PC instead of trying `127.0.0.1` on their own; they reach it the same way as "On my PC".
 
 - The server started for "On my PC" is LuxonServer v1.6.1 instead of v1.5. It no longer gets stuck dropping messages
   when a game sends many of them at once, which could freeze a session, for example when returning to the lobby with

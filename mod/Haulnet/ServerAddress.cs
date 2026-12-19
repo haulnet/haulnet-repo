@@ -10,6 +10,9 @@ internal readonly struct ServerAddress
     /// <summary>NameServer port R.E.P.O. uses (Photon "alternative UDP ports"); Master and Game follow it.</summary>
     public const int DefaultPort = 27000;
 
+    /// <summary>TCP port of haulnet-server's status endpoint when a list or the player gives none.</summary>
+    public const int DefaultStatusPort = 27080;
+
     private ServerAddress(string host, int port, bool isIPv6)
     {
         Host = host;
@@ -36,6 +39,10 @@ internal readonly struct ServerAddress
 
     /// <summary>Host in the form Photon expects inside "host:port" strings (IPv6 in brackets).</summary>
     public string HostForEndpoint => IsIPv6 ? "[" + Host + "]" : Host;
+
+    /// <summary>This PC itself: <c>localhost</c> or a loopback IP. Nobody else can reach it under this address.</summary>
+    public bool IsLoopback => Host.Equals("localhost", System.StringComparison.OrdinalIgnoreCase) ||
+                              (IPAddress.TryParse(Host, out var ip) && IPAddress.IsLoopback(ip));
 
     /// <summary>
     /// Accepts "host", "host:port", "IPv4", "IPv4:port", "IPv6", "[IPv6]" and "[IPv6]:port".

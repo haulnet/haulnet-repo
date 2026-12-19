@@ -2,7 +2,8 @@
 
   <!-- Checks that do not need the game (AGENTS.md): the translation loader, the translation files, the
        haulnet-server status answer and its parser, the server ranking, the monitor's uptime document, the
-       config the mod writes for LuxonServer and the output it reads back (recorded from each server version), and
+       config the mod writes for LuxonServer and the output it reads back (recorded from each server version), server
+       lists (official and a community's own), server addresses, and
        the files a release is made from (manifest, icon, changelog, version). -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -23,6 +24,9 @@
     <Compile Include="..\Haulnet\MiniJson.cs" Link="MiniJson.cs" />
     <Compile Include="..\Haulnet\HostConfig.cs" Link="HostConfig.cs" />
     <Compile Include="..\Haulnet\ServerOutput.cs" Link="ServerOutput.cs" />
+    <Compile Include="..\Haulnet\ServerAddress.cs" Link="ServerAddress.cs" />
+    <Compile Include="..\Haulnet\ServerName.cs" Link="ServerName.cs" />
+    <Compile Include="..\Haulnet\RegistryList.cs" Link="RegistryList.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Haulnet\Localization\*.tsv" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- What a release is made from (PackagingInputsTests). -->

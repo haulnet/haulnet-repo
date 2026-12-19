@@ -8,40 +8,6 @@ using UnityEngine.Networking;
 
 namespace Haulnet;
 
-/// <summary>A community server from the registry (haulnet-servers, published list v1).</summary>
-internal sealed class RegistryServer
-{
-    public RegistryServer(string id, string displayName, string cityId, ServerAddress address, int statusPort)
-    {
-        Id = id;
-        DisplayName = displayName;
-        CityId = cityId;
-        Address = address;
-        StatusPort = statusPort;
-    }
-
-    public string Id { get; }
-    public string DisplayName { get; }
-    public string CityId { get; }
-    public ServerAddress Address { get; }
-    public int StatusPort { get; }
-}
-
-/// <summary>A city with at least one server: one row on the region page.</summary>
-internal sealed class RegistryCity
-{
-    public RegistryCity(string id, string displayName, List<RegistryServer> servers)
-    {
-        Id = id;
-        DisplayName = displayName;
-        Servers = servers;
-    }
-
-    public string Id { get; }
-    public string DisplayName { get; }
-    public List<RegistryServer> Servers { get; }
-}
-
 /// <summary>
 /// Downloads the public server list (format: the haulnet-servers repository, URL configurable) and
 /// keeps the last good copy on disk, so the list also works offline. The fetch runs when the region page opens;
@@ -222,19 +188,22 @@ internal static class Registry
         else if (request.result == UnityWebRequest.Result.Success)
         {
             var text = request.downloadHandler.text ?? "";
-            var parsed = Parse(text, out var compatible, out var statusUrl, out var error);
+            var parsed = RegistryList.Parse(text, out var error);
             if (parsed == null)
             {
                 Plugin.Log.LogWarning($"Server list from {url} rejected ({error}); keeping the cached copy.");
             }
             else
             {
-                _cities = parsed;
-                _compatibleLuxon = compatible;
-                _statusUrl = statusUrl;
+                Apply(parsed);
                 changed = true;
                 WriteCache(text, request.GetResponseHeader("ETag") ?? "");
-                Plugin.Log.LogInfo($"Server list: {parsed.Sum(c => c.Servers.Count)} server(s) in {parsed.Count} city(ies) from {url}.");
+                var cities = parsed.Cities.Count(c => !c.Id.StartsWith(RegistryList.ServerRowPrefix, StringComparison.Ordinal));
+                Plugin.Log.LogInfo($"Server list: {parsed.Cities.Sum(c => c.Servers.Count)} server(s) in {parsed.Cities.Count} row(s) ({cities} city(ies)) from {url}.");
+                if (parsed.Skipped > 0)
+                {
+                    Plugin.Log.LogWarning($"Server list from {url}: {parsed.Skipped} server(s) left out, their host or port is not usable.");
+                }
             }
         }
         else
@@ -252,75 +221,17 @@ internal static class Registry
             return new List<RegistryCity>();
         }
 
-        var parsed = Parse(text, out var compatible, out var statusUrl, out _);
-        _compatibleLuxon = compatible;
-        _statusUrl = statusUrl;
-        return parsed ?? new List<RegistryCity>();
+        var parsed = RegistryList.Parse(text, out _);
+        _compatibleLuxon = parsed?.CompatibleLuxon ?? Array.Empty<string>();
+        _statusUrl = parsed?.StatusUrl ?? "";
+        return parsed?.Cities ?? new List<RegistryCity>();
     }
 
-    /// <summary>Validates and converts the published list. Unknown fields are ignored.</summary>
-    private static List<RegistryCity>? Parse(string text, out string[] compatible, out string statusUrl, out string error)
+    private static void Apply(RegistryListResult parsed)
     {
-        compatible = Array.Empty<string>();
-        statusUrl = "";
-        error = "";
-        object? root;
-        try
-        {
-            root = MiniJson.Parse(text);
-        }
-        catch (Exception e)
-        {
-            error = "not JSON: " + e.Message;
-            return null;
-        }
-
-        var version = MiniJson.Int(root, "schema_version");
-        if (version != 1)
-        {
-            error = $"schema_version {version}, expected 1";
-            return null;
-        }
-
-        compatible = MiniJson.Arr(MiniJson.Obj(root, "compatibility"), "luxon").OfType<string>().ToArray();
-        var monitor = MiniJson.Str(root, "status_url");
-        statusUrl = Uri.TryCreate(monitor, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
-            ? uri.AbsoluteUri
-            : "";
-        var servers = MiniJson.Arr(root, "servers");
-        var cities = new List<RegistryCity>();
-        foreach (var city in MiniJson.Arr(root, "cities"))
-        {
-            var cityId = MiniJson.Str(city, "id");
-            if (cityId.Length == 0)
-            {
-                continue;
-            }
-
-            var list = new List<RegistryServer>();
-            foreach (var server in servers.Where(s => MiniJson.Str(s, "city") == cityId))
-            {
-                var host = MiniJson.Str(server, "host");
-                var hostText = host.Contains(":") ? $"[{host}]" : host;
-                if (ServerAddress.TryParse($"{hostText}:{MiniJson.Int(server, "port")}", out var address, out _))
-                {
-                    var statusPort = MiniJson.Int(server, "status_port");
-                    list.Add(new RegistryServer(
-                        MiniJson.Str(server, "id"),
-                        KnownServers.CleanName(MiniJson.Str(server, "display_name")),
-                        cityId,
-                        address,
-                        statusPort > 0 ? statusPort : ServerCheck.StatusPort));
-                }
-            }
-
-            if (list.Count > 0)
-            {
-                cities.Add(new RegistryCity(cityId, KnownServers.CleanName(MiniJson.Str(city, "display_name")), list));
-            }
-        }
-
-        return cities;
+        _cities = parsed.Cities;
+        _compatibleLuxon = parsed.CompatibleLuxon;
+        _statusUrl = parsed.StatusUrl;
     }
 
     private static string ReadCache() => File.Exists(CacheFile) ? SafeRead(CacheFile) : "";
