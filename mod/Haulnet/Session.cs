@@ -57,8 +57,14 @@ internal static class Session
     private static ulong _resolvedLobbyId;
     private static ConnectionTarget? _resolvedTarget;
 
-    /// <summary>The player chose "On my PC" for the game being created.</summary>
-    public static bool HostingOnMyPc => _chosen.Kind == TargetKind.Host;
+    /// <summary>
+    /// The game being created lives on this PC: "On my PC", or a server running on this PC that was chosen by its
+    /// loopback address (the "This PC" row, or 127.0.0.1 typed). Friends reach both through this PC's own addresses.
+    /// </summary>
+    public static bool HostingOnThisPc => _chosen.Kind == TargetKind.Host || (_chosen.Kind == TargetKind.Server && _chosen.Address.IsLoopback);
+
+    /// <summary>NameServer port of the game on this PC (<see cref="HostingOnThisPc"/>).</summary>
+    public static int ThisPcPort => _chosen.Kind == TargetKind.Host ? Plugin.Server.BasePort : _chosen.Address.EffectivePort;
 
     /// <summary>Target of the most recent connection, for the lobby status line and the host's checks.</summary>
     public static ConnectionTarget Current { get; private set; } = ConnectionTarget.Cloud;
@@ -83,6 +89,11 @@ internal static class Session
         StopHosting();
         _chosen = new ConnectionTarget(TargetKind.Server, address, name);
         Plugin.Log.LogInfo($"Where to play: server {address}{(name.Length > 0 ? " (" + name + ")" : "")}.");
+        if (address.IsLoopback)
+        {
+            // Friends get this PC's addresses (MenuIntegration.AfterSetLobbyData) and probe them, as for On my PC (#53).
+            Plugin.Probe.StartResponding();
+        }
     }
 
     /// <summary>Photon Cloud, or nothing chosen yet. Called when the region page opens.</summary>

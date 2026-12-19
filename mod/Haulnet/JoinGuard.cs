@@ -11,8 +11,9 @@ using UnityEngine;
 namespace Haulnet;
 
 /// <summary>
-/// When a friend's connection to a host who plays "On my PC" fails, the friend's mod tells the host through Steam
-/// lobby chat before the game leaves the lobby (<see cref="TellHostUnreachable"/>, called from
+/// When a friend's connection to a host whose game lives on the host's PC ("On my PC" or "This PC") fails, the
+/// friend's mod tells the host through Steam lobby chat before the game leaves the lobby
+/// (<see cref="TellHostUnreachable"/>, called from
 /// <see cref="MenuIntegration"/>), and the host sees who could not connect. Only reported facts, no guesses about
 /// friends who are merely slow or left.
 /// </summary>
@@ -49,7 +50,7 @@ internal sealed class JoinGuard : MonoBehaviourPunCallbacks
     {
         get
         {
-            if (!Session.HostingOnMyPc || !SteamClient.IsValid)
+            if (!Session.HostingOnThisPc || !SteamClient.IsValid)
             {
                 return false;
             }
@@ -73,7 +74,7 @@ internal sealed class JoinGuard : MonoBehaviourPunCallbacks
     {
         if (message == UnreachableChat && Hosting && friend.Id != SteamClient.SteamId)
         {
-            Notify(Text.FriendUnreachableBody(friend.Name, Plugin.Server.BasePort));
+            Notify(Text.FriendUnreachableBody(friend.Name, Session.ThisPcPort));
         }
     }
 

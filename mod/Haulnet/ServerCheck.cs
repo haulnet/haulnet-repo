@@ -19,7 +19,7 @@ namespace Haulnet;
 /// </summary>
 internal static class ServerCheck
 {
-    public const int StatusPort = 27080;
+    public const int StatusPort = ServerAddress.DefaultStatusPort;
     private const int TimeoutMs = 1500;
     private const int MaxStatusBytes = 64 * 1024;
 
@@ -278,7 +278,7 @@ internal static class ServerCheck
 
             var parsed = ServerStatus.Parse(body);
             status.HasStatus = true;
-            status.Name = KnownServers.CleanName(parsed.Name);
+            status.Name = ServerName.Clean(parsed.Name);
             status.Luxon = parsed.Luxon;
             status.Accepting = parsed.Accepting;
             status.Draining = parsed.Draining;

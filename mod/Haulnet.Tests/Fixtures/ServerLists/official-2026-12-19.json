@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-16T20:16:23Z",
+  "source_commit": "5bd3df36b004aaaa23e686f231dd70983ea9c9de",
+  "compatibility": {
+    "luxon": [
+      "v1.5",
+      "v1.6.1"
+    ]
+  },
+  "status_url": "https://monitor.haulnet.cc/v1/status.json",
+  "regions": [
+    {
+      "id": "europe",
+      "name": "Europe"
+    },
+    {
+      "id": "asia",
+      "name": "Asia"
+    },
+    {
+      "id": "north-america",
+      "name": "North America"
+    },
+    {
+      "id": "south-america",
+      "name": "South America"
+    },
+    {
+      "id": "oceania",
+      "name": "Oceania"
+    },
+    {
+      "id": "africa",
+      "name": "Africa"
+    },
+    {
+      "id": "middle-east",
+      "name": "Middle East"
+    }
+  ],
+  "cities": [
+    {
+      "id": "moscow",
+      "name": "Moscow",
+      "country": "RU",
+      "region": "europe",
+      "display_name": "Europe [Moscow]"
+    },
+    {
+      "id": "novosibirsk",
+      "name": "Novosibirsk",
+      "country": "RU",
+      "region": "asia",
+      "display_name": "Asia [Novosibirsk]"
+    },
+    {
+      "id": "vladivostok",
+      "name": "Vladivostok",
+      "country": "RU",
+      "region": "asia",
+      "display_name": "Asia [Vladivostok]"
+    }
+  ],
+  "servers": [
+    {
+      "id": "europe-moscow-1",
+      "display_name": "Europe [Moscow] #1",
+      "region": "europe",
+      "city": "moscow",
+      "number": 1,
+      "host": "moscow-1.play.haulnet.cc",
+      "port": 27000,
+      "status_port": 27080,
+      "operator": {
+        "name": "Haulnet",
+        "github": "haulnet",
+        "contact": "https://haulnet.cc/"
+      }
+    },
+    {
+      "id": "asia-novosibirsk-1",
+      "display_name": "Asia [Novosibirsk] #1",
+      "region": "asia",
+      "city": "novosibirsk",
+      "number": 1,
+      "host": "novosibirsk-1.play.haulnet.cc",
+      "port": 27000,
+      "status_port": 27080,
+      "operator": {
+        "name": "Haulnet",
+        "github": "haulnet",
+        "contact": "https://haulnet.cc/"
+      }
+    },
+    {
+      "id": "asia-vladivostok-1",
+      "display_name": "Asia [Vladivostok] #1",
+      "region": "asia",
+      "city": "vladivostok",
+      "number": 1,
+      "host": "vladivostok-1.play.haulnet.cc",
+      "port": 27000,
+      "status_port": 27080,
+      "operator": {
+        "name": "Haulnet",
+        "github": "haulnet",
+        "contact": "https://haulnet.cc/"
+      }
+    }
+  ]
+}

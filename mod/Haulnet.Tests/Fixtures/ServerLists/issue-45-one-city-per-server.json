@@ -1,0 +1,21 @@
+{
+	"schema_version": 1,
+	"cities":
+	[
+		{
+			"id": "lan-test",
+			"display_name": "This is a very long server list name"
+		}
+	],
+	"servers":
+	[
+		{
+			"display_name": "This is another really long name, shown only in the Lobby Menu",
+			"host": "semibotlounge.example.com",
+			"id": "lan-test",
+			"city": "lan-test",
+			"port": 27000,
+			"status_port": 27080
+		}
+	]
+}

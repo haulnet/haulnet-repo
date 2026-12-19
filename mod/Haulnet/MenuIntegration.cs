@@ -72,6 +72,11 @@ internal static class MenuIntegration
                 case TargetKind.Host:
                     LobbyData.WriteHost(lobby, NetworkAddresses.Collect(), Plugin.Server.BasePort);
                     break;
+                case TargetKind.Server when target.Address.IsLoopback:
+                    // A server on this PC ("This PC", or 127.0.0.1 typed). Loopback would send every friend to their
+                    // own PC, so publish this PC's addresses as On my PC does; friends probe them (#53).
+                    LobbyData.WriteHost(lobby, NetworkAddresses.Collect(), target.Address.EffectivePort);
+                    break;
                 case TargetKind.Server:
                     LobbyData.WriteServer(lobby, target.Address);
                     break;

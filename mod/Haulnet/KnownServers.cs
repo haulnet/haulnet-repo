@@ -31,8 +31,6 @@ internal sealed class KnownServer
 internal static class KnownServers
 {
     private const int MaxRecent = 5;
-    // Long enough for a descriptive community name; the region page shrinks, wraps and cuts what does not fit (#44).
-    private const int MaxNameLength = 64;
 
     /// <summary>Saved servers first, then recent ones that are not saved.</summary>
     public static List<KnownServer> All()
@@ -54,22 +52,9 @@ internal static class KnownServers
         }
 
         list.RemoveAll(r => r.Address.SameAs(address));
-        list.Insert(0, new KnownServer(address, CleanName(name), saved: false));
+        list.Insert(0, new KnownServer(address, ServerName.Clean(name), saved: false));
         Plugin.Settings.RecentServers = string.Join(";", list.Take(MaxRecent).Select(r =>
             r.Name.Length > 0 ? $"{r.Address}|{r.Name}" : r.Address.ToString()));
-    }
-
-    /// <summary>Makes a name safe for the config format and for display (no rich-text tags, short).</summary>
-    public static string CleanName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return "";
-        }
-
-        var chars = name!.Where(c => !char.IsControl(c) && c != ';' && c != '|' && c != '=' && c != '<' && c != '>').ToArray();
-        var clean = new string(chars).Trim();
-        return clean.Length > MaxNameLength ? clean.Substring(0, MaxNameLength).TrimEnd() : clean;
     }
 
     private static List<KnownServer> ParseSaved(string text)
@@ -82,7 +67,7 @@ internal static class KnownServers
             var address = split > 0 ? entry.Substring(split + 1) : entry;
             if (ServerAddress.TryParse(address, out var parsed, out _))
             {
-                result.Add(new KnownServer(parsed, CleanName(name), saved: true));
+                result.Add(new KnownServer(parsed, ServerName.Clean(name), saved: true));
             }
             else
             {
@@ -103,7 +88,7 @@ internal static class KnownServers
             var name = split >= 0 ? entry.Substring(split + 1) : "";
             if (ServerAddress.TryParse(address, out var parsed, out _))
             {
-                result.Add(new KnownServer(parsed, CleanName(name), saved: false));
+                result.Add(new KnownServer(parsed, ServerName.Clean(name), saved: false));
             }
         }
 
