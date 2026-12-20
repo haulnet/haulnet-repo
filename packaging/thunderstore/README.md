@@ -9,7 +9,7 @@ the host's PC over the home network, or over the internet through Radmin VPN or 
 R.E.P.O. always plays through Photon's servers, even when both players sit on the same network. Haulnet adds a
 **HAULNET** tab to the game's region page with more places to play:
 
-- **On my PC**: like "Open to LAN". A server starts inside your game on the UDP port you enter and the next two
+- **On my PC**: like "Open to LAN". A server starts next to your game on the UDP port you enter and the next two
   (27000–27002 by default). Friends need a network path to your PC: [Radmin VPN](https://www.radmin-vpn.com/),
   [WireGuard](https://www.wireguard.com/), the same home network or IPv6.
 - **+ Server by address...**: type `host` or `host:port` of a server you or a friend runs.
@@ -20,7 +20,8 @@ R.E.P.O. always plays through Photon's servers, even when both players sit on th
   city. Nobody needs to reach your PC there.
 
 Friends join the usual way: accept the Steam invite or use *Join game* in the Steam friends list. The invite tells
-their Haulnet where the game lives.
+their Haulnet where to connect. The game itself runs on the host's PC, as always in R.E.P.O.: a Haulnet server,
+like Photon's, relays messages between the players, so the game ends when the host leaves.
 
 ## Install
 
