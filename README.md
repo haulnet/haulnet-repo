@@ -25,8 +25,8 @@
   <a href="https://servers.haulnet.cc/">Server status</a>
 </p>
 
-R.E.P.O. runs every online game through Photon Cloud, even when friends sit on the same network. Haulnet is a free,
-open-source mod that lets the game live on your own PC, on a Haulnet server or on any server by address instead.
+R.E.P.O. sends every online game through Photon Cloud, even when friends sit on the same network. Haulnet is a free,
+open-source mod that connects the players through your own PC, a Haulnet server or any server by address instead.
 No Photon account, no admin rights, and nothing changes until you pick a Haulnet place.
 
 ## Where you can play
@@ -41,7 +41,11 @@ unchanged):
 | **Server by address** | Any server you or a friend runs with [haulnet-server](https://github.com/haulnet/haulnet-server); it does not need to be listed anywhere. |
 
 Friends join the usual way: they accept the Steam invite or use *Join game* in the Steam friends list, and their
-Haulnet connects to wherever the game lives. Lobby password, kick and ban work in Haulnet games too.
+Haulnet connects to the same place.
+
+The game itself runs on the host's PC, the player who created the lobby, as always in R.E.P.O. A Haulnet server does
+what Photon's servers do: it relays messages between the players, so the game ends when the host leaves. Lobby
+password, kick and ban work in Haulnet games too: the host's Haulnet enforces them.
 
 ## Install
 
@@ -71,7 +75,7 @@ Step by step, with Windows Firewall, updating and removing: [haulnet.cc/docs/ins
 
 1. Choose *Private game* and confirm *Create game*, or choose *Public game* and read the game's warning.
    **Regions** has both tabs.
-2. On the **HAULNET** tab, pick where the game lives, exactly like picking a region.
+2. On the **HAULNET** tab, pick where players meet, exactly like picking a region.
 3. Invite friends through Steam as always.
 
 Everyone in a Haulnet game needs Haulnet and the same game version; friends without it can still join you on the

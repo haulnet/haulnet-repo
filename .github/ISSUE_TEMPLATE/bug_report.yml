@@ -19,7 +19,7 @@ body:
   - type: dropdown
     id: place
     attributes:
-      label: Where the game lives
+      label: Where players meet (the row you picked)
       options:
         - On my PC
         - A Haulnet server from the city rows
