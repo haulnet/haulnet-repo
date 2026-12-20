@@ -45,6 +45,8 @@ PORT_INVALID.HEADER	WRONG PORT
 FRIEND_FAILED.HEADER	HAULNET: FRIEND NOT CONNECTED
 WRONG_PASSWORD.HEADER	WRONG PASSWORD
 BANNED.HEADER	BANNED
+NOT_VERIFIED.HEADER	NOT VERIFIED
+OWNERSHIP.HEADER	HAULNET: OWNERSHIP CHECK
 INCOMPATIBLE.HEADER	HAULNET IS OFF
 
 # Message bodies (several lines are fine)
@@ -83,6 +85,10 @@ FRIEND_UNREACHABLE.BODY	{friend} got no answer from your PC on UDP {first}-{last
 FRIEND_UNREACHABLE.BODY_UNNAMED	A friend got no answer from your PC on UDP {first}-{last}.
 WRONG_PASSWORD.BODY	The lobby password you entered is not correct.
 BANNED.BODY	The host has banned you from this game.
+NOT_VERIFIED.BODY	Steam did not confirm to the host that this account owns R.E.P.O. Make sure Steam is running and that you and the host have the latest Haulnet.
+OWNERSHIP.REFUSED	{player} was removed: Steam did not confirm that this account owns R.E.P.O.
+OWNERSHIP.NO_TICKET	{player} was removed: their game sent no proof of ownership (no Steam, or an older Haulnet).
+OWNERSHIP.UNCHECKED	{player} joined, but Steam did not answer the ownership check in time.
 INCOMPATIBLE.BODY	Haulnet is not compatible with this game version yet. You are playing through Photon Cloud as usual.
 
 # Lobby status line under "Press T to chat"

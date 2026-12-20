@@ -51,6 +51,7 @@ public sealed class Plugin : BaseUnityPlugin
         TryApply(nameof(MenuIntegration), () => MenuIntegration.Apply(harmony));
         TryApply(nameof(HostAuthority), () => HostAuthority.Apply(harmony, Runner.gameObject));
         TryApply(nameof(JoinGuard), () => JoinGuard.Apply(harmony, Runner.gameObject));
+        TryApply(nameof(OwnershipCheck), () => OwnershipCheck.Apply(harmony, Runner.gameObject));
         Log.LogInfo($"{Name} {Version} loaded.");
     }
 

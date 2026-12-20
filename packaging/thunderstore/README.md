@@ -45,6 +45,8 @@ In r2modman, open a R.E.P.O. profile and find Haulnet by Haulnet under **Online*
 - When the region page opens, Haulnet downloads the server list from servers.haulnet.cc and the servers' status
   from the monitor the list names, and pings the listed servers.
 - The server you play on sees your IP address and your Steam ID, as Photon's servers do.
+- When you join a Haulnet game, your Haulnet sends the host a Steam ticket, encrypted for the host only, so the host
+  can ask Steam whether you own R.E.P.O.; the ticket is cancelled right after. The server never sees it.
 - When you host "On my PC", the addresses of your PC are written into the Steam lobby, so your friends' Haulnet
   can reach you.
 - No analytics, no accounts, nothing else is collected.

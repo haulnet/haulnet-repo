@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- In Haulnet games the host's Haulnet asks Steam whether each player who joins owns R.E.P.O., as Photon Cloud does
+  for its games. A player Steam does not confirm, or whose game sends no proof within 45 seconds, is removed and
+  sees why. This includes players on Haulnet 0.5.0 or older: everyone in a game needs this version or newer. If
+  Steam does not answer, the player stays and the host sees a notice. Photon Cloud games are not affected.
+
 ## [0.5.0] - 2026-12-20
 
 Bundled LuxonServer: v1.6.1 (was v1.5).
