@@ -22,13 +22,15 @@ namespace Haulnet;
 /// ticket and <c>BeginAuthSession</c>, which needs no key. The flow:
 /// <list type="number">
 /// <item>The host publishes an RSA public key in its Steam lobby (<see cref="LobbyData"/>).</item>
-/// <item>A joining player's mod makes a ticket for the host's Steam ID, encrypts it with that key and sends it as
-/// Steam lobby chat together with its Photon actor number (<see cref="OwnershipCrypto"/>). Steam names the sender, so
-/// the host knows whose ticket it is. The Haulnet server never sees the ticket.</item>
-/// <item>The host asks Steam (<c>BeginAuthSession</c> with the sender's Steam ID) and applies the answer to that
-/// actor. The game hides Steam IDs in Photon (rooms are made with <c>PublishUserId</c> off), so the actor number is
-/// the link; one Steam account vouches for one actor at a time, so a licensed player cannot seat a second one.
-/// Steam confirms ownership, Family Sharing included.</item>
+/// <item>A joining player's mod makes a ticket for the host's Steam ID and a random nonce. It sends the nonce to the
+/// host as a Photon event, and nonce, own Steam ID and ticket, encrypted with the host's key, as Steam lobby chat
+/// (<see cref="OwnershipCrypto"/>). The Haulnet server never sees the ticket.</item>
+/// <item>The game hides Steam IDs in Photon (rooms are made with <c>PublishUserId</c> off): Steam names the account
+/// that sent the chat, Photon the actor that sent the event, and the nonce pairs them (<see cref="TicketMatcher{T}"/>),
+/// so nobody can attach a ticket to another player's actor. The host asks Steam (<c>BeginAuthSession</c> with the
+/// sender's Steam ID) and applies the answer to that actor; one Steam account vouches for one actor at a time, so a
+/// licensed player cannot seat a second one. Steam confirms ownership, Family Sharing included; a confirmation is
+/// final.</item>
 /// <item>Confirmed: the host tells the player, whose mod cancels the ticket at once (a live ticket would work as a
 /// Photon Cloud login, also for the host). Refused, or no ticket within <see cref="OwnershipLedger.Deadline"/>: the
 /// player is removed through <see cref="HostAuthority"/> with an explained reason. Steam not answering: the player
@@ -36,15 +38,18 @@ namespace Haulnet;
 /// </list>
 /// The host itself is not checked; nothing in a peer-to-peer game can do that. Photon Cloud games and solo play are
 /// not touched. Game members used: <c>SteamLobbyManager.currentLobby</c> (through <see cref="LobbyData"/>); the rest
-/// is public Photon and Steamworks API. If any of it fails, the host logs it and plays without the check.
+/// is public Photon and Steamworks API. If any of it fails on the host, the host logs it and plays without the check;
+/// if sending a ticket fails, the player logs it and that game goes on without a ticket.
 /// </remarks>
 internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
 {
     private const byte ConfirmedEvent = 178;   // Haulnet: host → player, "Steam confirmed you, cancel your ticket"
+    private const byte NonceEvent = 179;       // Haulnet: player → host, the nonce that is also in the ticket chat
     private const float TicketLifetimeSeconds = 120f;
 
-    private static readonly ConcurrentQueue<(ulong User, int Response)> Answers = new();
+    private static readonly ConcurrentQueue<(ulong User, int Response, bool Shared)> Answers = new();
     private static readonly OwnershipLedger Ledger = new();
+    private static readonly TicketMatcher<PendingTicket> Matcher = new();
     private static readonly HashSet<ulong> Sessions = new();
     private static readonly HashSet<int> ConfirmedActors = new();
     private static readonly HashSet<int> TrackedActors = new();
@@ -52,10 +57,12 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
 
     private static RSA? _key;
     private static string _keyText = "";
-    private static bool _broken;
+    private static bool _broken;     // host side: off for the rest of this run
+    private static bool _subscribed;
 
     // Player side
     private static AuthTicket? _ticket;
+    private static byte[]? _nonce;
     private static float _ticketMadeAt;
     private static bool _sent;
 
@@ -107,6 +114,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
             SteamMatchmaking.OnChatMessage += OnChat;
             SteamUser.OnValidateAuthTicketResponse += OnAnswer;
             PhotonNetwork.NetworkingClient.EventReceived += OnEvent;
+            _subscribed = true;
         }
         catch (Exception e)
         {
@@ -151,6 +159,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
     {
         var actor = otherPlayer.ActorNumber;
         Ledger.Forget(Key(actor));
+        Matcher.Forget(actor);
         ConfirmedActors.Remove(actor);
         TrackedActors.Remove(actor);
         foreach (var account in ActorOfAccount.Where(pair => pair.Value == actor).Select(pair => pair.Key).ToList())
@@ -168,11 +177,27 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
 
         Ledger.Clear();
+        Matcher.Clear();
         ConfirmedActors.Clear();
         TrackedActors.Clear();
         ActorOfAccount.Clear();
         CancelTicket("left the room");
         _sent = false;
+        _nonce = null;
+    }
+
+    private sealed class PendingTicket
+    {
+        public PendingTicket(ulong account, string name, byte[] ticket)
+        {
+            Account = account;
+            Name = name;
+            Ticket = ticket;
+        }
+
+        public ulong Account { get; }
+        public string Name { get; }
+        public byte[] Ticket { get; }
     }
 
     private static void OnChat(Lobby lobby, Friend friend, string message)
@@ -183,17 +208,50 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
             return;
         }
 
-        var account = friend.Id.Value;
-        if (!OwnershipCrypto.TryDecryptChat(_key, message, out var actor, out var ticket))
+        if (!OwnershipCrypto.TryDecryptChat(_key, message, out var payload)
+            || !OwnershipCrypto.TryUnpack(payload, out var nonce, out var account, out var ticket))
         {
             Plugin.Log.LogWarning($"Ownership: unreadable ticket from {friend.Name}.");
             return;
         }
 
+        if (account != friend.Id.Value)
+        {
+            Plugin.Log.LogWarning($"Ownership: {friend.Name} sent a ticket that is not theirs; ignored.");
+            return;
+        }
+
+        var pending = new PendingTicket(account, friend.Name, ticket);
+        if (Matcher.AddTicket(nonce, pending, out var actor))
+        {
+            Check(pending, actor);
+        }
+        else
+        {
+            Plugin.Log.LogInfo($"Ownership: ticket from {friend.Name}, waiting for their game's Photon message.");
+        }
+    }
+
+    private static void OnNonce(int actor, object data)
+    {
+        if (!Hosting || !TrackedActors.Contains(actor))
+        {
+            return;
+        }
+
+        if (Matcher.AddNonce(actor, data as byte[] ?? Array.Empty<byte>(), out var pending))
+        {
+            Check(pending, actor);
+        }
+    }
+
+    private static void Check(PendingTicket pending, int actor)
+    {
         var key = Key(actor);
+        var account = pending.Account;
         if (ActorOfAccount.TryGetValue(account, out var other) && other != actor && TrackedActors.Contains(other))
         {
-            Plugin.Log.LogWarning($"Ownership: {friend.Name} already vouches for another player in this game.");
+            Plugin.Log.LogWarning($"Ownership: {pending.Name} already vouches for another player in this game.");
             Ledger.MarkAccountInUse(key);
             return;
         }
@@ -203,34 +261,31 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
             EndSession(account); // a rejoin sends a new ticket
             ActorOfAccount[account] = actor;
             Ledger.TicketReceived(key, DateTime.UtcNow);
-            var begin = SteamUser.BeginAuthSession(ticket, friend.Id);
+            var begin = SteamUser.BeginAuthSession(pending.Ticket, account);
             if (begin == BeginAuthResult.OK)
             {
                 Sessions.Add(account);
-                Plugin.Log.LogInfo($"Ownership: asking Steam about {friend.Name} (player {actor}).");
+                Plugin.Log.LogInfo($"Ownership: asking Steam about {pending.Name} (player {actor}).");
             }
             else
             {
-                Plugin.Log.LogWarning($"Ownership: Steam refused {friend.Name}'s ticket at once ({begin}).");
+                Plugin.Log.LogWarning($"Ownership: Steam refused {pending.Name}'s ticket at once ({begin}).");
                 Ledger.TicketRejected(key);
             }
         }
         catch (Exception e)
         {
-            Plugin.Log.LogError($"Ownership: could not ask Steam about {friend.Name}: {e.Message}");
+            Plugin.Log.LogError($"Ownership: could not ask Steam about {pending.Name}: {e.Message}");
         }
     }
 
-    // Steam may raise this off the main thread; Update takes it over.
+    // Facepunch raises Steam callbacks from its dispatch loop on Unity's main thread (seen in the game 2026-12-20);
+    // the queue keeps the bookkeeping in Update all the same. Steam IDs stay out of the log: the game hides them.
     private static void OnAnswer(SteamId user, SteamId owner, AuthResponse response)
     {
         if (Sessions.Contains(user.Value))
         {
-            Answers.Enqueue((user.Value, (int)response));
-            if (user != owner)
-            {
-                Plugin.Log.LogInfo($"Ownership: {user.Value} plays a copy shared by {owner.Value} (Family Sharing).");
-            }
+            Answers.Enqueue((user.Value, (int)response, user != owner));
         }
     }
 
@@ -249,13 +304,22 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
     }
 
+    private static void EndSessionOf(int actor)
+    {
+        foreach (var account in ActorOfAccount.Where(pair => pair.Value == actor).Select(pair => pair.Key).ToList())
+        {
+            EndSession(account);
+        }
+    }
+
     private void Update()
     {
         while (Answers.TryDequeue(out var answer))
         {
-            Plugin.Log.LogInfo($"Ownership: Steam answered {(AuthResponse)answer.Response} for {answer.User}.");
             if (ActorOfAccount.TryGetValue(answer.User, out var actor))
             {
+                Plugin.Log.LogInfo($"Ownership: Steam answered {(AuthResponse)answer.Response} for player {actor}"
+                    + (answer.Shared ? " (a copy shared through Family Sharing)." : "."));
                 Ledger.Answer(Key(actor), answer.Response);
             }
         }
@@ -272,7 +336,14 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
             {
                 Judge();
             }
+        }
+        catch (Exception e)
+        {
+            Off($"{e.GetType().Name}: {e.Message}");
+        }
 
+        try
+        {
             SendTicketIfNeeded();
             if (_ticket != null && Time.unscaledTime - _ticketMadeAt > TicketLifetimeSeconds)
             {
@@ -281,7 +352,10 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
         catch (Exception e)
         {
-            Off($"{e.GetType().Name}: {e.Message}");
+            // Only this game: a bad key from one host must not keep this player from proving ownership to the next.
+            _sent = true;
+            CancelTicket("could not send it");
+            Plugin.Log.LogWarning($"Ownership: could not send the host a Steam ticket ({e.GetType().Name}: {e.Message}).");
         }
     }
 
@@ -306,6 +380,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
                         Plugin.Log.LogInfo($"Ownership: Steam confirmed {player.NickName}.");
                         PhotonNetwork.RaiseEvent(ConfirmedEvent, null,
                             new RaiseEventOptions { TargetActors = new[] { player.ActorNumber } }, SendOptions.SendReliable);
+                        EndSessionOf(player.ActorNumber); // confirmation is final; the player cancels the ticket now
                     }
 
                     break;
@@ -343,7 +418,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
 
     private static void SendTicketIfNeeded()
     {
-        if (_sent || _broken || !Haulnet || PhotonNetwork.IsMasterClient || !SteamClient.IsValid)
+        if (_sent || !_subscribed || !Haulnet || PhotonNetwork.IsMasterClient || !SteamClient.IsValid)
         {
             return;
         }
@@ -375,13 +450,28 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
 
         _ticketMadeAt = Time.unscaledTime;
-        lobby.SendChatString(OwnershipCrypto.EncryptForChat(hostKey, PhotonNetwork.LocalPlayer.ActorNumber, _ticket.Data));
-        _sent = true;
+        _sent = true; // once per room, also when something below fails
+        _nonce = new byte[TicketMatcher<object>.NonceBytes];
+        using (var random = RandomNumberGenerator.Create())
+        {
+            random.GetBytes(_nonce);
+        }
+
+        var chat = OwnershipCrypto.EncryptForChat(hostKey, OwnershipCrypto.Pack(_nonce, SteamClient.SteamId.Value, _ticket.Data));
+        PhotonNetwork.RaiseEvent(NonceEvent, _nonce, new RaiseEventOptions { Receivers = ReceiverGroup.MasterClient },
+            SendOptions.SendReliable);
+        lobby.SendChatString(chat);
         Plugin.Log.LogInfo("Ownership: sent the host a Steam ticket.");
     }
 
     private static void OnEvent(EventData photonEvent)
     {
+        if (photonEvent.Code == NonceEvent)
+        {
+            OnNonce(photonEvent.Sender, photonEvent.CustomData);
+            return;
+        }
+
         if (photonEvent.Code == ConfirmedEvent && PhotonNetwork.MasterClient != null
             && photonEvent.Sender == PhotonNetwork.MasterClient.ActorNumber)
         {
