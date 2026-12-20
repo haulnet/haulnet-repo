@@ -40,6 +40,8 @@ internal sealed class HostInfo
 /// Protocol 2 keys: <c>haulnet</c> = protocol version; either <c>haulnet_server</c> = <c>host:port</c> (game on a
 /// server), or <c>haulnet_addr</c> = <c>ip;ip</c> plus <c>haulnet_port</c> when not 27000 (game on the host's PC).
 /// Protocol 1 lobbies (<c>haulnet_addr</c> as <c>ip=label;...</c>) are still read; labels are ignored.
+/// <c>haulnet_key</c> = the host's public key for the ownership check (<see cref="OwnershipCheck"/>); a lobby without it
+/// belongs to a host that does not check.
 /// Lobby data is visible to everyone who can see the lobby (friends for private games, anyone for public ones).
 /// </remarks>
 internal static class LobbyData
@@ -50,6 +52,7 @@ internal static class LobbyData
     private const string KeyAddresses = "haulnet_addr";
     private const string KeyPort = "haulnet_port";
     private const string KeyServer = "haulnet_server";
+    private const string KeyOwnership = "haulnet_key";
 
     // SteamLobbyManager.currentLobby is internal in the game; null when a game update renamed it.
     private static readonly AccessTools.FieldRef<SteamLobbyManager, Lobby>? CurrentLobbyRef =
@@ -70,6 +73,7 @@ internal static class LobbyData
         lobby.SetData(KeyAddresses, string.Join(";", list.Select(a => a.ToString())));
         SetOrDelete(lobby, KeyPort, port > 0 && port != ServerAddress.DefaultPort ? port.ToString() : "");
         SetOrDelete(lobby, KeyServer, "");
+        SetOrDelete(lobby, KeyOwnership, OwnershipCheck.HostKeyText);
         Plugin.Log.LogInfo($"Steam lobby: published {list.Count} host address(es), port {(port > 0 ? port : ServerAddress.DefaultPort)}.");
     }
 
@@ -79,6 +83,7 @@ internal static class LobbyData
         lobby.SetData(KeyServer, server.ToString());
         SetOrDelete(lobby, KeyAddresses, "");
         SetOrDelete(lobby, KeyPort, "");
+        SetOrDelete(lobby, KeyOwnership, OwnershipCheck.HostKeyText);
         Plugin.Log.LogInfo($"Steam lobby: published server {server}.");
     }
 
@@ -90,8 +95,12 @@ internal static class LobbyData
             SetOrDelete(lobby, KeyAddresses, "");
             SetOrDelete(lobby, KeyPort, "");
             SetOrDelete(lobby, KeyServer, "");
+            SetOrDelete(lobby, KeyOwnership, "");
         }
     }
+
+    /// <summary>The host's ownership-check key, or empty.</summary>
+    public static string ReadOwnershipKey(Lobby lobby) => lobby.GetData(KeyOwnership) ?? "";
 
     public static HostInfo? Read(Lobby lobby)
     {

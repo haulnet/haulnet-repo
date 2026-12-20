@@ -32,6 +32,8 @@ PORT_INVALID.HEADER	НЕПРАВИЛЬНИЙ ПОРТ
 FRIEND_FAILED.HEADER	HAULNET: ДРУГ НЕ ПІДКЛЮЧИВСЯ
 WRONG_PASSWORD.HEADER	НЕПРАВИЛЬНИЙ ПАРОЛЬ
 BANNED.HEADER	ТЕБЕ ЗАБАНЕНО
+NOT_VERIFIED.HEADER	НЕ ПІДТВЕРДЖЕНО
+OWNERSHIP.HEADER	HAULNET: ПЕРЕВІРКА ГРИ
 INCOMPATIBLE.HEADER	HAULNET ВИМКНЕНО
 
 NO_SERVER.BODY	{city}: немає сервера, який відповідає на перевірку стану, приймає нові ігри та працює на сумісній версії.
@@ -62,6 +64,10 @@ FRIEND_UNREACHABLE.BODY	{friend} не отримав відповіді від �
 FRIEND_UNREACHABLE.BODY_UNNAMED	Друг не отримав відповіді від твого ПК по UDP {first}-{last}.
 WRONG_PASSWORD.BODY	Пароль лобі введено неправильно.
 BANNED.BODY	Хост заборонив тобі заходити в цю гру.
+NOT_VERIFIED.BODY	Steam не підтвердив хосту, що на цьому акаунті є R.E.P.O. Перевір, що Steam запущено і що в тебе та в хоста остання версія Haulnet.
+OWNERSHIP.REFUSED	{player} видалено з гри: Steam не підтвердив, що на цьому акаунті є R.E.P.O.
+OWNERSHIP.NO_TICKET	{player} видалено з гри: його гра не надіслала підтвердження (немає Steam або стара версія Haulnet).
+OWNERSHIP.UNCHECKED	{player} зайшов, але Steam не відповів на перевірку гри вчасно.
 INCOMPATIBLE.BODY	Haulnet поки не сумісний із цією версією гри. Ти граєш через Photon Cloud, як зазвичай.
 
 STATUS.HOSTING	Haulnet · на твоєму ПК · UDP {first}-{last}

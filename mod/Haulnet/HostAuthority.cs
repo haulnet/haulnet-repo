@@ -34,6 +34,7 @@ internal sealed class HostAuthority : MonoBehaviourPunCallbacks
 
     private const int ReasonWrongPassword = 1;
     private const int ReasonBanned = 2;
+    internal const int ReasonNotVerified = 3;
 
     private static readonly HashSet<string> Banned = new();
     private static HostAuthority? _instance;
@@ -128,6 +129,9 @@ internal sealed class HostAuthority : MonoBehaviourPunCallbacks
     private static string Identity(Player player) =>
         !string.IsNullOrEmpty(player.UserId) ? "id:" + player.UserId : "name:" + player.NickName;
 
+    /// <summary>Removal decided elsewhere (<see cref="OwnershipCheck"/>), with a reason the player's mod explains.</summary>
+    internal static void Refuse(Player player, int reason) => Remove(player, reason);
+
     private static void Remove(Player player, int reason)
     {
         var target = new RaiseEventOptions { TargetActors = new[] { player.ActorNumber } };
@@ -184,6 +188,11 @@ internal sealed class HostAuthority : MonoBehaviourPunCallbacks
         {
             headerText = Text.BannedHeader;
             bodyText = Text.BannedBody;
+        }
+        else if (reason == ReasonNotVerified)
+        {
+            headerText = Text.NotVerifiedHeader;
+            bodyText = Text.NotVerifiedBody;
         }
     }
 }

@@ -104,6 +104,10 @@ flowchart LR
   shipped with the mod, and stops it when you return to the main menu.
 - A Haulnet server is the same LuxonServer packaged as [haulnet-server](https://github.com/haulnet/haulnet-server);
   the public list lives in [haulnet-servers](https://github.com/haulnet/haulnet-servers).
+- In a Haulnet game the host's Haulnet asks Steam whether each player who joins owns R.E.P.O., as Photon Cloud does
+  for its games. The player's Haulnet sends the host a Steam ticket, encrypted so that only the host can read it,
+  and cancels it once Steam has answered. A player Steam does not confirm, or whose game sends no ticket within 45
+  seconds, is removed with an explanation. If Steam does not answer, the player stays and the host is told.
 
 Haulnet never changes game files or system settings. Its settings are in `BepInEx/config/haulnet.repo.cfg`. Uninstall
 it through your mod manager or delete `BepInEx/plugins/Haulnet` for a manual install.
@@ -175,7 +179,9 @@ to English, so a partial translation works.
 
 ## Not supported
 
-Unlicensed copies of the game. Haulnet is for people who own R.E.P.O. on Steam.
+Unlicensed copies of the game. Haulnet is for people who own R.E.P.O. on Steam. The host's Haulnet checks the
+players who join (see [How it works](#how-it-works)); nobody checks the host, and a Haulnet server checks no one
+itself, because asking Steam from a server needs the game publisher's key.
 
 ## Disclaimer
 
