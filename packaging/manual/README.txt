@@ -65,6 +65,10 @@ regions, unchanged). The HAULNET tab lists, in this order:
 Friends join the usual way: accept the Steam invite or use "Join game" in
 the Steam friends list.
 
+The game itself runs on the host's PC, as always in R.E.P.O.: a Haulnet
+server, like Photon's, relays messages between the players, so the game
+ends when the host leaves.
+
 
 WINDOWS FIREWALL AND PORTS
 --------------------------
