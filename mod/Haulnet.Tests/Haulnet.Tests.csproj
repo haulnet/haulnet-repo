@@ -27,6 +27,8 @@
     <Compile Include="..\Haulnet\ServerAddress.cs" Link="ServerAddress.cs" />
     <Compile Include="..\Haulnet\ServerName.cs" Link="ServerName.cs" />
     <Compile Include="..\Haulnet\RegistryList.cs" Link="RegistryList.cs" />
+    <Compile Include="..\Haulnet\KnownServer.cs" Link="KnownServer.cs" />
+    <Compile Include="..\Haulnet\RecentList.cs" Link="RecentList.cs" />
     <Compile Include="..\Haulnet\ScrollMath.cs" Link="ScrollMath.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Haulnet\Localization\*.tsv" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

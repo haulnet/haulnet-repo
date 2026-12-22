@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - The regions on the PHOTON CLOUD tab no longer overlap, leave gaps or disappear when either list was scrolled while they
   were loading.
 - A list short enough to fit has no scroll bar; scrolling it used to push the rows down.
+- A server on your own PC ("This PC", or `127.0.0.1` typed) is no longer added to the recent servers, where it stayed on
+  top of the list after the server had stopped. Entries written by older versions are not shown any more.
 
 ## [0.5.0] - 2026-12-20
 
