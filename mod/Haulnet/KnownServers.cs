@@ -1,28 +1,7 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Haulnet;
-
-/// <summary>A server listed on the region page: saved by hand in the config, or played on recently.</summary>
-internal sealed class KnownServer
-{
-    public KnownServer(ServerAddress address, string name, bool saved)
-    {
-        Address = address;
-        Name = name;
-        Saved = saved;
-    }
-
-    public ServerAddress Address { get; }
-
-    /// <summary>Name from the config or from the server's status endpoint; may be empty.</summary>
-    public string Name { get; }
-
-    public bool Saved { get; }
-
-    public string Display => Name.Length > 0 ? $"{Name} · {Address.Display}" : Address.Display;
-}
 
 /// <summary>
 /// Saved servers (config, edited by hand) and recent servers (filled automatically, like Valheim's "Recent").
@@ -30,37 +9,23 @@ internal sealed class KnownServer
 /// </summary>
 internal static class KnownServers
 {
-    private const int MaxRecent = 5;
-
     /// <summary>Saved servers first, then recent ones that are not saved.</summary>
     public static List<KnownServer> All()
     {
         var saved = ParseSaved(Plugin.Settings.SavedServers);
-        var recent = ParseRecent(Plugin.Settings.RecentServers)
+        var recent = RecentList.Parse(Plugin.Settings.RecentServers)
             .Where(r => !saved.Any(s => s.Address.SameAs(r.Address)));
         return saved.Concat(recent).ToList();
     }
 
-    /// <summary>Puts a server at the top of the recent list after a successful connection.</summary>
-    public static void AddRecent(ServerAddress address, string name)
-    {
-        var list = ParseRecent(Plugin.Settings.RecentServers);
-        var previous = list.FirstOrDefault(r => r.Address.SameAs(address));
-        if (name.Length == 0 && previous != null)
-        {
-            name = previous.Name;
-        }
-
-        list.RemoveAll(r => r.Address.SameAs(address));
-        list.Insert(0, new KnownServer(address, ServerName.Clean(name), saved: false));
-        Plugin.Settings.RecentServers = string.Join(";", list.Take(MaxRecent).Select(r =>
-            r.Name.Length > 0 ? $"{r.Address}|{r.Name}" : r.Address.ToString()));
-    }
+    /// <summary>Puts a server at the top of the recent list after a successful connection; not one on this PC.</summary>
+    public static void AddRecent(ServerAddress address, string name) =>
+        Plugin.Settings.RecentServers = RecentList.Add(Plugin.Settings.RecentServers, address, name);
 
     private static List<KnownServer> ParseSaved(string text)
     {
         var result = new List<KnownServer>();
-        foreach (var entry in Split(text))
+        foreach (var entry in KnownServer.Split(text))
         {
             var split = entry.IndexOf('=');
             var name = split > 0 ? entry.Substring(0, split) : "";
@@ -77,24 +42,4 @@ internal static class KnownServers
 
         return result;
     }
-
-    private static List<KnownServer> ParseRecent(string text)
-    {
-        var result = new List<KnownServer>();
-        foreach (var entry in Split(text))
-        {
-            var split = entry.IndexOf('|');
-            var address = split >= 0 ? entry.Substring(0, split) : entry;
-            var name = split >= 0 ? entry.Substring(split + 1) : "";
-            if (ServerAddress.TryParse(address, out var parsed, out _))
-            {
-                result.Add(new KnownServer(parsed, ServerName.Clean(name), saved: false));
-            }
-        }
-
-        return result;
-    }
-
-    private static IEnumerable<string> Split(string text) =>
-        text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim()).Where(e => e.Length > 0);
 }
