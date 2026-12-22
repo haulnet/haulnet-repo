@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Saved and recent servers are sorted by ping, like the cities below them. Servers that are full, updating or not
+  running come last.
+
 ### Fixed
 
 - The HAULNET list stays where you scrolled it. Before, it kept jumping back to the top for a few seconds while the
