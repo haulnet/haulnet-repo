@@ -123,4 +123,25 @@ internal static class ServerRanking
             .ThenBy(x => x.index)
             .Select(x => x.index)
             .ToList();
+
+    /// <summary>
+    /// Display order of the saved and recent servers, as indexes into <paramref name="servers"/> (ADR 0037): what the
+    /// player can join first. Null is a check that found nothing or did not end in time. Ties keep the given order.
+    /// </summary>
+    public static List<int> OrderKnown(IReadOnlyList<ServerStatus?> servers) =>
+        servers
+            .Select((status, index) => (status, index, place: KnownPlace(status)))
+            .OrderBy(x => x.place)
+            .ThenBy(x => x.place == 0 ? Score(x.status!.PingMs, 0) / BucketMs : 0)
+            .ThenBy(x => x.index)
+            .Select(x => x.index)
+            .ToList();
+
+    private static int KnownPlace(ServerStatus? status) => status switch
+    {
+        null or { Resolved: false } or { GamePortClosed: true } => 3, // Does not run, or is not there.
+        { HasStatus: false } => 1, // Only the machine answered: may run, but its ping is not the game server's (#47).
+        { Accepting: false } => 2, // Full or updating.
+        _ => 0,
+    };
 }

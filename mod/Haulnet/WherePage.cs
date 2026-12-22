@@ -96,10 +96,12 @@ internal static class WherePage
     private static string _typedText = "";
     private static bool _continuing;
     private static bool _busy;
-    private static float _reorderedAt = float.NegativeInfinity;
 
     // Position of each city in the last ranking of this game session: the next opening starts in that order.
     private static readonly Dictionary<string, int> LastCityRank = new(StringComparer.Ordinal);
+
+    // The same for the saved and recent servers, by address.
+    private static readonly Dictionary<string, int> LastKnownRank = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>False when the game's region page changed and Haulnet cannot offer its places to play.</summary>
     public static bool Available { get; private set; }
@@ -246,7 +248,7 @@ internal static class WherePage
 
         // The player's own places come first and the public cities, which can be a long list, last: nobody should
         // scroll past every city to type an address or reach their own server. Ranking by ping only swaps places
-        // among the city rows (ReorderCities), so it is unaffected.
+        // among the saved and recent rows and among the city rows (Reorder), so it is unaffected.
         var elements = new List<MenuElementRegion>();
         if (IsHostFlow(page))
         {
@@ -270,7 +272,12 @@ internal static class WherePage
         }
 
         var registryAddresses = Registry.Cities.SelectMany(c => c.Servers).Select(s => s.Address).ToList();
-        foreach (var known in KnownServers.All())
+        var knownServers = KnownServers.All()
+            .Select((known, index) => (known, index))
+            .OrderBy(x => LastKnownRank.TryGetValue(RankKey(x.known.Address), out var rank) ? rank : int.MaxValue)
+            .ThenBy(x => x.index)
+            .Select(x => x.known);
+        foreach (var known in knownServers)
         {
             if (registryAddresses.Any(a => a.SameAs(known.Address)) || (local != null && known.Address.SameAs(loopback)))
             {
@@ -279,6 +286,7 @@ internal static class WherePage
 
             var row = new Row(known.Display, known.Address, null) { SavedName = known.Name };
             row.Element = AddRow(page, parent, ref pos, CodeRow + Rows.Count, known.Display, Text.Checking, Grey);
+            row.Place = ((RectTransform)row.Element.transform).anchoredPosition;
             Rows.Add(row);
             elements.Add(row.Element);
         }
@@ -555,7 +563,7 @@ internal static class WherePage
             if (index >= _photonRowsPlaced)
             {
                 child.localPosition = start.localPosition - step * index;
-                // A row that has already started springs to the place it read then (see ReorderCities).
+                // A row that has already started springs to the place it read then (see Reorder).
                 var animations = child.GetComponent<MenuElementAnimations>();
                 if (animations != null)
                 {
@@ -661,12 +669,17 @@ internal static class WherePage
         Plugin.Log.LogInfo($"Region page: {servers} server check(s) in {(Time.realtimeSinceStartup - started) * 1000:F0} ms, {answered} answered.");
         try
         {
-            ReorderCities(rows);
+            var moved = ReorderKnown(rows);
+            moved |= ReorderCities(rows);
+            if (moved)
+            {
+                RegionScroll.Recalculate();
+            }
         }
         catch (Exception e)
         {
             // Game internals (MenuElementAnimations) changed: the rows keep the list's order and still work.
-            Plugin.Log.LogError($"Region page: could not order the cities ({e.Message}); they stay in the list's order.");
+            Plugin.Log.LogError($"Region page: could not order the servers ({e.Message}); they stay in the list's order.");
         }
     }
 
@@ -674,35 +687,67 @@ internal static class WherePage
     /// Moves the city rows into ranking order once every city has its result (ADR 0024). The rows trade places;
     /// their codes stay, so a click still reaches the right city.
     /// </summary>
-    private static void ReorderCities(List<Row> rows)
+    private static bool ReorderCities(List<Row> rows)
     {
         var cityRows = rows.Where(r => r.City != null).ToList();
-        if (cityRows.Count == 0 || cityRows.Any(r => r.Element == null))
+        var order = ServerRanking.OrderCities(cityRows.Select(r => (r.Outcome, r.Score)).ToList());
+        if (!Reorder(cityRows, order, LastCityRank, r => r.City!.Id))
         {
-            return; // Page closed or rows rebuilt meanwhile.
+            return false;
         }
 
-        var order = ServerRanking.OrderCities(cityRows.Select(r => (r.Outcome, r.Score)).ToList());
-        LastCityRank.Clear();
+        Plugin.Log.LogInfo("Region page: cities ranked " + string.Join(", ", order.Select(i => cityRows[i].City!.Id)) + ".");
+        return true;
+    }
+
+    /// <summary>Puts the saved and recent servers in order of ping, those that cannot be joined last (ADR 0037).</summary>
+    private static bool ReorderKnown(List<Row> rows)
+    {
+        // "This PC" is not among the checked rows: its status is known before it is added.
+        var knownRows = rows.Where(r => r.City == null).ToList();
+        var order = ServerRanking.OrderKnown(knownRows.Select(r => r.Status).ToList());
+        if (!Reorder(knownRows, order, LastKnownRank, r => RankKey(r.Address!.Value)))
+        {
+            return false;
+        }
+
+        Plugin.Log.LogInfo("Region page: saved and recent servers ranked " + string.Join(", ", order.Select(i => knownRows[i].Address!.Value.Display)) + ".");
+        return true;
+    }
+
+    private static string RankKey(ServerAddress address) => $"{address.Host}|{address.EffectivePort}";
+
+    /// <summary>
+    /// Hands the rows' places out in the new order and remembers it for the next opening. False when nothing moved.
+    /// </summary>
+    private static bool Reorder(List<Row> rows, List<int> order, Dictionary<string, int> lastRank, Func<Row, string> key)
+    {
+        if (rows.Any(r => r.Element == null))
+        {
+            return false; // Page closed or rows rebuilt meanwhile.
+        }
+
+        lastRank.Clear();
         for (var rank = 0; rank < order.Count; rank++)
         {
-            LastCityRank[cityRows[order[rank]].City!.Id] = rank;
+            lastRank[key(rows[order[rank]])] = rank;
         }
 
-        if (order.Select((cityIndex, rank) => cityIndex == rank).All(same => same))
+        if (order.Select((rowIndex, rank) => rowIndex == rank).All(same => same))
         {
-            return;
+            return false;
         }
 
         // The rows were placed top to bottom in this order; hand those places out in the new order. A row's
         // MenuElementAnimations springs it to the place it read in its Start, so the new place is set on the row
         // (for a row whose Start has not run yet: hidden tab) and given to the game's UIAniNewInitialPosition (for a
         // row already started, which then slides there).
-        var places = cityRows.Select(r => r.Place).ToList();
+        var places = rows.Select(r => r.Place).ToList();
         for (var rank = 0; rank < order.Count; rank++)
         {
-            var row = cityRows[order[rank]];
+            var row = rows[order[rank]];
             row.Place = places[rank];
+            row.MovedAt = Time.realtimeSinceStartup;
             ((RectTransform)row.Element.transform).anchoredPosition = row.Place;
             var animations = row.Element.GetComponent<MenuElementAnimations>();
             if (animations != null)
@@ -711,9 +756,7 @@ internal static class WherePage
             }
         }
 
-        _reorderedAt = Time.realtimeSinceStartup;
-        RegionScroll.Recalculate();
-        Plugin.Log.LogInfo("Region page: cities ranked " + string.Join(", ", order.Select(i => cityRows[i].City!.Id)) + ".");
+        return true;
     }
 
     /// <summary>
@@ -878,11 +921,16 @@ internal static class WherePage
         }
 
         var row = Rows[index];
+        if (Time.realtimeSinceStartup - row.MovedAt < ReorderClickGuardSeconds)
+        {
+            return; // The rows just moved under the pointer.
+        }
+
         if (row.City != null)
         {
-            if (!row.Shown || Time.realtimeSinceStartup - _reorderedAt < ReorderClickGuardSeconds)
+            if (!row.Shown)
             {
-                return; // Still checking its servers, or the rows just moved under the pointer.
+                return; // Still checking its servers.
             }
 
             if (row.Chosen == null)
@@ -1335,8 +1383,13 @@ internal static class WherePage
         /// <summary>City row: score of the chosen server (ping plus stability penalty).</summary>
         public int Score { get; set; }
 
-        /// <summary>City row: its place in the list (anchored position), handed to another city when ranked.</summary>
+        /// <summary>
+        /// City, saved or recent row: its place in the list (anchored position), handed to another row when ranked.
+        /// </summary>
         public Vector2 Place { get; set; }
+
+        /// <summary>When the ranking last moved this row or its neighbours.</summary>
+        public float MovedAt { get; set; } = float.NegativeInfinity;
 
         public bool Shown { get; set; }
     }
