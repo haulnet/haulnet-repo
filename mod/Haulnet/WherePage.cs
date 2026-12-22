@@ -25,7 +25,7 @@ namespace Haulnet;
 /// <item><c>MenuPageRegions.Start</c> prefix: clear the previous choice before the page connects to Photon;
 /// postfix: add the tabs and rows. The page instantiates its region rows only after Photon answers, from
 /// <c>transformStartPosition</c> downwards, 32 units apart, into the same parent; both tabs share that space and
-/// the hidden tab's rows are inactive.</item>
+/// the hidden tab's rows are inactive. Scrolling is <see cref="RegionScroll"/>'s part.</item>
 /// <item><c>MenuPageRegions.PickRegion</c> prefix: Haulnet rows carry codes <c>haulnet:*</c>, handled here.</item>
 /// <item><c>MenuTextInput.Update</c> postfix: Ctrl+V in our popups (the game's text field has no paste) and the
 /// format hint in the empty address field (it has no placeholder either).</item>
@@ -59,7 +59,7 @@ internal static class WherePage
     private static readonly Color Grey = new(0.6f, 0.6f, 0.6f);
 
     // Game internals: MenuPageRegions.type (internal enum), MenuElementRegion.regionCode,
-    // MenuTextInput.textCurrent / InputTextSet, MenuScrollBox.RecalculateScrollHeight.
+    // MenuTextInput.textCurrent / InputTextSet.
     // Null when a game update renamed them; Apply then leaves the hooks that use them off.
     private static readonly FieldInfo? PageTypeField = AccessTools.Field(typeof(MenuPageRegions), "type");
     private static readonly AccessTools.FieldRef<MenuElementRegion, string>? RegionCode =
@@ -67,7 +67,6 @@ internal static class WherePage
     private static readonly AccessTools.FieldRef<MenuTextInput, string>? TextCurrent =
         GameAccess.FieldRef<MenuTextInput, string>("textCurrent", "Ctrl+V and the address hint in Haulnet popups are off");
     private static readonly MethodInfo? InputTextSet = AccessTools.Method(typeof(MenuTextInput), "InputTextSet");
-    private static readonly MethodInfo? RecalculateScroll = AccessTools.Method(typeof(MenuScrollBox), "RecalculateScrollHeight");
 
     private static readonly List<Row> Rows = new();
     private static readonly List<GameObject> HaulnetObjects = new();
@@ -83,6 +82,7 @@ internal static class WherePage
     private static MenuButton? _tabHaulnet;
     private static MenuButton? _tabPhoton;
     private static bool _photonTab;
+    private static int _photonRowsPlaced;
     private static MenuElementRegion? _addressRow;
     // The text field of the popup Haulnet has open (Ctrl+V, hint), and the hint drawn while it is empty.
     private static MenuTextInput? _popupInput;
@@ -174,11 +174,9 @@ internal static class WherePage
         _contentStartLocal = parent.InverseTransformPoint(contentStart);
         _listStartLocal = parent.InverseTransformPoint(tabPos);
 
-        // The scroll box may switch rows on and off by visibility; the tabs decide visibility here.
-        if (page.menuScrollBox != null)
-        {
-            page.menuScrollBox.disableHiddenChildren = false;
-        }
+        _photonRowsPlaced = 0;
+        // Ours must scroll before Photon answered.
+        RegionScroll.Attach(page.menuScrollBox);
 
         var tabsMade = MakeTabs(page, parent, tabPos);
         if (tabsMade)
@@ -192,7 +190,6 @@ internal static class WherePage
 
             BuildHaulnetRows(page, sectionTitles: false);
             ShowTab(Plugin.Settings.LastTabPhoton, save: false);
-            Plugin.Runner.StartCoroutine(KeepTabs(page));
         }
         else
         {
@@ -206,16 +203,7 @@ internal static class WherePage
             page.scrollCanvasGroup.alpha = 1f;
         }
 
-        // MenuPageRegions.GetRegions enables the scroll box only after the Photon rows are in; until then its Update
-        // does not run and the HAULNET list cannot scroll (haulnet-repo #46). Enabling it now makes its Start run on
-        // the next frame; Start measures hidden rows too, so the visible ones are measured again after it. The game's
-        // own enable later changes nothing.
-        if (page.menuScrollBox != null && !page.menuScrollBox.enabled)
-        {
-            page.menuScrollBox.enabled = true;
-            Plugin.Runner.StartCoroutine(RecalculateNextFrame());
-        }
-
+        Plugin.Runner.StartCoroutine(WatchPhotonRows(page, tabsMade));
         Plugin.Runner.StartCoroutine(Registry.Refresh(changed =>
         {
             if (changed && _page == page && page != null)
@@ -224,6 +212,11 @@ internal static class WherePage
                 if (tabsMade)
                 {
                     ShowTab(_photonTab, save: false);
+                }
+                else
+                {
+                    _photonRowsPlaced = 0; // Our list may have grown or shrunk: the Photon rows start elsewhere.
+                    PlacePhotonRows(page);
                 }
             }
         }));
@@ -503,7 +496,7 @@ internal static class WherePage
         StyleTab(_tabHaulnet, !photon);
         StyleTab(_tabPhoton, photon);
         ApplyPhotonVisibility();
-        Recalculate();
+        RegionScroll.Recalculate(toTop: save);
     }
 
     private static void StyleTab(MenuButton? tab, bool selected)
@@ -518,8 +511,8 @@ internal static class WherePage
         tab.colorClick = Popups.Accent;
     }
 
-    /// <summary>The game adds its region rows later; keep them on the Photon tab only.</summary>
-    private static IEnumerator KeepTabs(MenuPageRegions page)
+    /// <summary>The game adds its region rows later, one by one: put each in its place and on the Photon tab only.</summary>
+    private static IEnumerator WatchPhotonRows(MenuPageRegions page, bool tabs)
     {
         var lastCount = -1;
         while (page != null && _page == page)
@@ -528,13 +521,58 @@ internal static class WherePage
             if (count != lastCount)
             {
                 lastCount = count;
-                ApplyPhotonVisibility();
-                Recalculate();
+                PlacePhotonRows(page);
+                if (tabs)
+                {
+                    ApplyPhotonVisibility();
+                }
+
+                RegionScroll.Recalculate();
             }
 
             yield return null;
         }
     }
+
+    /// <summary>
+    /// <c>MenuPageRegions.GetRegions</c> reads the list's start position once, in world space, and counts down from it
+    /// for every row. In the unmodded game the list cannot move meanwhile; here the player may scroll it, and the rows
+    /// ended up on top of each other or with gaps (haulnet-repo #68). So each new row gets the place the game means,
+    /// relative to the list.
+    /// </summary>
+    private static void PlacePhotonRows(MenuPageRegions page)
+    {
+        var start = page.transformStartPosition;
+        var step = start.parent.InverseTransformVector(new Vector3(0f, RowStep, 0f));
+        var index = 0;
+        foreach (Transform child in start.parent)
+        {
+            if (!IsPhotonRow(child))
+            {
+                continue;
+            }
+
+            if (index >= _photonRowsPlaced)
+            {
+                child.localPosition = start.localPosition - step * index;
+                // A row that has already started springs to the place it read then (see ReorderCities).
+                var animations = child.GetComponent<MenuElementAnimations>();
+                if (animations != null)
+                {
+                    animations.UIAniNewInitialPosition(((RectTransform)child).anchoredPosition);
+                }
+            }
+
+            index++;
+        }
+
+        _photonRowsPlaced = index;
+    }
+
+    /// <summary>A region row made by the game, not the list's template and not one of ours.</summary>
+    private static bool IsPhotonRow(Transform child) =>
+        !Untouched.Contains(child) && child.GetComponent<MenuElementRegion>() is { } region
+        && !(RegionCode!(region) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal);
 
     private static void ApplyPhotonVisibility()
     {
@@ -546,8 +584,7 @@ internal static class WherePage
 
         foreach (Transform child in page.transformStartPosition.parent)
         {
-            var region = child.GetComponent<MenuElementRegion>();
-            if (region != null && !Untouched.Contains(child) && !(RegionCode!(region) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal))
+            if (IsPhotonRow(child))
             {
                 child.gameObject.SetActive(_photonTab);
             }
@@ -561,32 +598,7 @@ internal static class WherePage
 
     // The page's coroutine fades its list in once Photon answered (alpha goes up); until then loading is shown.
     private static bool LoadingFinished(MenuPageRegions page) =>
-        page.transformStartPosition.parent.Cast<Transform>()
-            .Any(t => !Untouched.Contains(t) && t.GetComponent<MenuElementRegion>() is { } r && !(RegionCode!(r) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal));
-
-    private static IEnumerator RecalculateNextFrame()
-    {
-        yield return null;
-        Recalculate();
-    }
-
-    private static void Recalculate()
-    {
-        var box = _page != null ? _page.menuScrollBox : null;
-        if (box == null || RecalculateScroll == null)
-        {
-            return;
-        }
-
-        try
-        {
-            RecalculateScroll.Invoke(box, new object[] { false });
-        }
-        catch (Exception e)
-        {
-            Plugin.Log.LogDebug($"Scroll height not recalculated: {e.Message}");
-        }
-    }
+        page.transformStartPosition.parent.Cast<Transform>().Any(IsPhotonRow);
 
     // ---------- Checking servers ----------
 
@@ -700,7 +712,7 @@ internal static class WherePage
         }
 
         _reorderedAt = Time.realtimeSinceStartup;
-        Recalculate();
+        RegionScroll.Recalculate();
         Plugin.Log.LogInfo("Region page: cities ranked " + string.Join(", ", order.Select(i => cityRows[i].City!.Id)) + ".");
     }
 

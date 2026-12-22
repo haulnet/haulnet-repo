@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The HAULNET list stays where you scrolled it. Before, it kept jumping back to the top for a few seconds while the
+  Photon Cloud regions loaded, and once more when the cities were sorted by ping.
+- The regions on the PHOTON CLOUD tab no longer overlap, leave gaps or disappear when either list was scrolled while they
+  were loading.
+- A list short enough to fit has no scroll bar; scrolling it used to push the rows down.
+
 ## [0.5.0] - 2026-12-20
 
 Bundled LuxonServer: v1.6.1 (was v1.5).
