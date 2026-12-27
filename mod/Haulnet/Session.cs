@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using HarmonyLib;
 using Steamworks;
 using UnityEngine;
 
@@ -237,6 +239,12 @@ internal static class Popups
 {
     public static readonly Color Accent = new(1f, 0.55f, 0f);
 
+    private static readonly Queue<(string Header, string Body)> Waiting = new();
+
+    private static readonly AccessTools.FieldRef<MenuManager, MenuPage>? CurrentPage =
+        GameAccess.FieldRef<MenuManager, MenuPage>("currentMenuPage",
+            "Haulnet messages about joining players are only in the log");
+
     /// <summary>Shows the popup the next time the game returns to a menu (after a failed connection).</summary>
     public static void Schedule(string header, string body)
     {
@@ -248,6 +256,52 @@ internal static class Popups
         {
             Plugin.Log.LogWarning($"Could not schedule popup: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// For messages that come on their own, not from a click: shown one after another, during a level only once the
+    /// game is back in a menu.
+    /// </summary>
+    public static void Queue(string header, string body) => Waiting.Enqueue((header, body));
+
+    /// <summary>
+    /// Shows the next queued message when no popup is open. The game does not expect a <c>PagePopUp</c> on top of
+    /// another one: neither of the two can be closed then, and the player has to quit the game (seen 2026-12-27).
+    /// </summary>
+    public static void ShowQueued()
+    {
+        if (Waiting.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            ShowNext();
+        }
+        catch (Exception e)
+        {
+            Waiting.Clear();
+            Plugin.Log.LogWarning($"Could not show queued popups: {e.Message}");
+        }
+    }
+
+    private static void ShowNext()
+    {
+        if (CurrentPage == null || !SemiFunc.MenuLevel() || MenuManager.instance == null)
+        {
+            return;
+        }
+
+        var page = CurrentPage(MenuManager.instance);
+        if (page == null || page.menuPageIndex
+            is MenuPageIndex.PopUp or MenuPageIndex.PopUpTwoOptions or MenuPageIndex.PopUpTextInput)
+        {
+            return;
+        }
+
+        var (header, body) = Waiting.Dequeue();
+        ShowNow(header, body);
     }
 
     public static void ShowNow(string header, string body)

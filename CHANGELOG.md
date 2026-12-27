@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- In Haulnet games the host's Haulnet asks Steam whether each player who joins owns R.E.P.O., as Photon Cloud does
+  for its games. A player Steam does not confirm, or whose game sends no proof, is removed and sees why. This includes
+  players on Haulnet 0.5.0 or older, after 45 seconds: everyone in a game needs this version or newer. A proof Steam
+  does not accept is asked for again before anyone is removed. If Steam does not answer, or the check itself does not
+  work, players stay and the host sees a notice. Several copies of the game on the host's own Steam account can play
+  together. Photon Cloud games are not affected.
+
 ### Changed
 
 - Saved and recent servers are sorted by ping, like the cities below them. Servers that are full, updating or not
@@ -20,6 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 - A list short enough to fit has no scroll bar; scrolling it used to push the rows down.
 - A server on your own PC ("This PC", or `127.0.0.1` typed) is no longer added to the recent servers, where it stayed on
   top of the list after the server had stopped. Entries written by older versions are not shown any more.
+- Haulnet messages that come up in the lobby wait for each other. Before, a second one (two friends who could not
+  connect) covered the first, neither could be closed, and the host had to quit the game.
 
 ## [0.5.0] - 2026-12-20
 
