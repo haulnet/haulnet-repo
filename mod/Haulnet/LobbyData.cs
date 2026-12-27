@@ -99,6 +99,15 @@ internal static class LobbyData
         }
     }
 
+    /// <summary>The host stopped checking: players must not think it still does.</summary>
+    public static void ClearOwnershipKey(Lobby lobby)
+    {
+        if (lobby.Id.IsValid)
+        {
+            SetOrDelete(lobby, KeyOwnership, "");
+        }
+    }
+
     /// <summary>The host's ownership-check key, or empty.</summary>
     public static string ReadOwnershipKey(Lobby lobby) => lobby.GetData(KeyOwnership) ?? "";
 

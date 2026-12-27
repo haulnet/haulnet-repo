@@ -64,9 +64,13 @@ FRIEND_UNREACHABLE.BODY_UNNAMED	Друг не получил ответа от �
 WRONG_PASSWORD.BODY	Пароль лобби введён неверно.
 BANNED.BODY	Хост запретил тебе заходить в эту игру.
 NOT_VERIFIED.BODY	Steam не подтвердил хосту, что на этом аккаунте есть R.E.P.O. Проверь, что Steam запущен и что у тебя и у хоста последняя версия Haulnet.
+ACCOUNT_IN_USE.BODY	Этот аккаунт Steam уже играет в этой игре. Если игра вылетела, подожди минуту и зайди снова.
 OWNERSHIP.REFUSED	{player} удалён из игры: Steam не подтвердил, что на этом аккаунте есть R.E.P.O.
 OWNERSHIP.NO_TICKET	{player} удалён из игры: его игра не прислала подтверждение (нет Steam или старая версия Haulnet).
+OWNERSHIP.IN_USE	{player} удалён из игры: его аккаунт Steam уже в этой игре.
 OWNERSHIP.UNCHECKED	{player} зашёл, но Steam не ответил на проверку игры вовремя.
+OWNERSHIP.NO_LOBBY	{player} зашёл без проверки: у этой игры нет рабочего лобби Steam, и Haulnet не смог спросить о нём Steam.
+OWNERSHIP.OFF	Проверка игры сломалась и выключена до конца этой игры. Игроки могут заходить, но Haulnet не проверяет, есть ли у них R.E.P.O. Подробности в BepInEx/LogOutput.log.
 INCOMPATIBLE.BODY	Haulnet пока не совместим с этой версией игры. Ты играешь через Photon Cloud, как обычно.
 
 STATUS.HOSTING	Haulnet · на твоём ПК · UDP {first}-{last}

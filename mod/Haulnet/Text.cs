@@ -150,12 +150,16 @@ internal static class Text
     public static string BannedBody => Get("BANNED.BODY");
     public static string NotVerifiedHeader => Get("NOT_VERIFIED.HEADER");
     public static string NotVerifiedBody => Get("NOT_VERIFIED.BODY");
+    public static string AccountInUseBody => Get("ACCOUNT_IN_USE.BODY");
 
     // Host: the ownership check
     public static string OwnershipHeader => Get("OWNERSHIP.HEADER");
     public static string OwnershipRefusedBody(string player) => Get("OWNERSHIP.REFUSED", ("player", player));
     public static string OwnershipNoTicketBody(string player) => Get("OWNERSHIP.NO_TICKET", ("player", player));
+    public static string OwnershipInUseBody(string player) => Get("OWNERSHIP.IN_USE", ("player", player));
     public static string OwnershipUncheckedBody(string player) => Get("OWNERSHIP.UNCHECKED", ("player", player));
+    public static string OwnershipNoLobbyBody(string player) => Get("OWNERSHIP.NO_LOBBY", ("player", player));
+    public static string OwnershipOffBody => Get("OWNERSHIP.OFF");
     public static string IncompatibleHeader => Get("INCOMPATIBLE.HEADER");
     public static string IncompatibleBody => Get("INCOMPATIBLE.BODY");
 

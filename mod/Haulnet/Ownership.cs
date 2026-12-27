@@ -7,192 +7,6 @@ using System.Security.Cryptography;
 namespace Haulnet;
 
 /// <summary>
-/// What the host's ownership check decided about one player (<see cref="OwnershipCheck"/>).
-/// </summary>
-internal enum OwnershipVerdict
-{
-    /// <summary>No decision yet: waiting for the player's ticket or for Steam's answer.</summary>
-    Waiting,
-
-    /// <summary>Steam confirmed the account owns the game (Family Sharing included).</summary>
-    Owns,
-
-    /// <summary>Steam refused the ticket, or no ticket came in time: the player is removed.</summary>
-    Refused,
-
-    /// <summary>A ticket came, but Steam gave no usable answer in time: the player stays, the host is told.</summary>
-    LetInUnchecked,
-}
-
-/// <summary>Why a player was refused, for the host's notice.</summary>
-internal enum RefusalCause
-{
-    None,
-    NotOwned,
-    NoTicket,
-
-    /// <summary>The Steam account already vouches for another player in this game: one copy, one seat.</summary>
-    AccountInUse,
-}
-
-/// <summary>
-/// The host's bookkeeping for the ownership check, without Steam or Photon types so it can be tested.
-/// Players are keyed by their Photon actor number as text: the game creates rooms with <c>PublishUserId</c> off, so
-/// the host does not see other players' Steam IDs in Photon (game code, <c>NetworkConnect.TryJoiningRoom</c>).
-/// </summary>
-internal sealed class OwnershipLedger
-{
-    /// <summary>How long a joining player has to deliver a ticket and Steam to answer.</summary>
-    public static readonly TimeSpan Deadline = TimeSpan.FromSeconds(45);
-
-    // Steamworks AuthResponse values (Facepunch.Steamworks, ISteamUser docs).
-    public const int ResponseOk = 0;
-    public const int ResponseUserNotConnectedToSteam = 1;
-    public const int ResponseVacCheckTimedOut = 5;
-    public const int ResponseAuthTicketCanceled = 6;
-
-    private readonly Dictionary<string, Entry> _entries = new();
-
-    private sealed class Entry
-    {
-        public DateTime Entered;
-        public bool InRoom;
-        public bool TicketReceived;
-        public int? Response;
-        public RefusalCause Refusal;
-        public bool Reported;
-    }
-
-    public void Entered(string userId, DateTime now)
-    {
-        var entry = Get(userId);
-        entry.Entered = now;
-        entry.InRoom = true;
-        entry.Reported = false;
-    }
-
-    public void TicketReceived(string userId, DateTime now)
-    {
-        var entry = Get(userId);
-        if (!entry.InRoom)
-        {
-            entry.Entered = now; // the ticket may come before Photon reports the player
-        }
-
-        entry.TicketReceived = true;
-        if (entry.Response != ResponseOk)
-        {
-            entry.Response = null;
-        }
-    }
-
-    /// <summary>The ticket could not be started (<c>BeginAuthSession</c> refused it).</summary>
-    public void TicketRejected(string userId)
-    {
-        var entry = Get(userId);
-        entry.TicketReceived = true;
-        if (entry.Response != ResponseOk)
-        {
-            entry.Response = -1;
-        }
-    }
-
-    /// <summary>
-    /// Steam's answer. A confirmation is final: Steam keeps reporting on an open session (the player cancelling the
-    /// ticket, going offline, logging in elsewhere), and none of that makes a confirmed copy unlicensed.
-    /// </summary>
-    public void Answer(string userId, int response)
-    {
-        var entry = Get(userId);
-        if (entry.Response == ResponseOk)
-        {
-            return;
-        }
-
-        entry.Response = response;
-    }
-
-    public void MarkAccountInUse(string userId) => Get(userId).Refusal = RefusalCause.AccountInUse;
-
-    public void Forget(string userId) => _entries.Remove(userId);
-
-    public void Clear() => _entries.Clear();
-
-    public IEnumerable<string> Known => _entries.Keys.ToList();
-
-    public OwnershipVerdict Verdict(string userId, DateTime now) => Verdict(userId, now, out _);
-
-    public OwnershipVerdict Verdict(string userId, DateTime now, out RefusalCause cause)
-    {
-        cause = RefusalCause.None;
-        if (!_entries.TryGetValue(userId, out var entry))
-        {
-            return OwnershipVerdict.Waiting;
-        }
-
-        if (entry.Refusal != RefusalCause.None)
-        {
-            cause = entry.Refusal;
-            return OwnershipVerdict.Refused;
-        }
-
-        if (entry.Response == ResponseOk)
-        {
-            return OwnershipVerdict.Owns;
-        }
-
-        var late = entry.InRoom && now - entry.Entered >= Deadline;
-        if (entry.Response is { } response)
-        {
-            if (response == ResponseUserNotConnectedToSteam || response == ResponseVacCheckTimedOut)
-            {
-                return OwnershipVerdict.LetInUnchecked;
-            }
-
-            cause = RefusalCause.NotOwned;
-            return OwnershipVerdict.Refused;
-        }
-
-        if (!late)
-        {
-            return OwnershipVerdict.Waiting;
-        }
-
-        if (entry.TicketReceived)
-        {
-            return OwnershipVerdict.LetInUnchecked;
-        }
-
-        cause = RefusalCause.NoTicket;
-        return OwnershipVerdict.Refused;
-    }
-
-    /// <summary>True once per player and decision: the host acts (removes, notifies) only the first time.</summary>
-    public bool FirstReport(string userId)
-    {
-        var entry = Get(userId);
-        if (entry.Reported)
-        {
-            return false;
-        }
-
-        entry.Reported = true;
-        return true;
-    }
-
-    private Entry Get(string userId)
-    {
-        if (!_entries.TryGetValue(userId, out var entry))
-        {
-            entry = new Entry();
-            _entries[userId] = entry;
-        }
-
-        return entry;
-    }
-}
-
-/// <summary>
 /// Pairs a ticket that came by Steam lobby chat with the Photon player who sent it. Steam names the account that sent
 /// the chat, Photon names the actor that sent an event; neither names the other. The player puts the same random
 /// nonce into both, so another lobby member cannot attach a ticket to someone else's actor: the nonce travels only to
@@ -201,11 +15,26 @@ internal sealed class OwnershipLedger
 internal sealed class TicketMatcher<T>
 {
     public const int NonceBytes = 16;
-    private const int MaxPending = 64;
+
+    /// <summary>
+    /// Tickets one Steam account may have waiting; its oldest goes first. The limit is per account, so a lobby member
+    /// who sends junk pushes out only their own tickets, never another player's.
+    /// </summary>
+    public const int MaxWaitingPerAccount = 4;
 
     private readonly Dictionary<string, int> _actorOfNonce = new();
     private readonly Dictionary<int, string> _nonceOfActor = new();
-    private readonly Dictionary<string, T> _pending = new();
+    private readonly List<Waiting> _waiting = new(); // oldest first
+
+    private sealed class Waiting
+    {
+        public string Nonce = "";
+        public ulong Account;
+        public T Ticket = default!;
+        public TimeSpan Since;
+    }
+
+    public bool HasNonce(int actor) => _nonceOfActor.ContainsKey(actor);
 
     /// <summary>The actor's nonce came (Photon). True, with the ticket, when its chat was already here.</summary>
     public bool AddNonce(int actor, byte[] nonce, out T ticket)
@@ -224,18 +53,19 @@ internal sealed class TicketMatcher<T>
 
         _actorOfNonce[key] = actor;
         _nonceOfActor[actor] = key;
-        if (_pending.TryGetValue(key, out var waiting))
+        var index = _waiting.FindIndex(w => w.Nonce == key);
+        if (index < 0)
         {
-            _pending.Remove(key);
-            ticket = waiting!;
-            return true;
+            return false;
         }
 
-        return false;
+        ticket = _waiting[index].Ticket;
+        _waiting.RemoveAt(index);
+        return true;
     }
 
     /// <summary>A ticket came (Steam chat). True, with the actor, when that actor's nonce was already here.</summary>
-    public bool AddTicket(byte[] nonce, T ticket, out int actor)
+    public bool AddTicket(ulong account, byte[] nonce, T ticket, TimeSpan now, out int actor)
     {
         var key = Convert.ToBase64String(nonce);
         if (_actorOfNonce.TryGetValue(key, out actor))
@@ -243,13 +73,18 @@ internal sealed class TicketMatcher<T>
             return true;
         }
 
-        if (_pending.Count < MaxPending)
+        _waiting.RemoveAll(w => w.Account == account && w.Nonce == key); // a newer ticket of the same player
+        if (_waiting.Count(w => w.Account == account) >= MaxWaitingPerAccount)
         {
-            _pending[key] = ticket;
+            _waiting.RemoveAt(_waiting.FindIndex(w => w.Account == account));
         }
 
+        _waiting.Add(new Waiting { Nonce = key, Account = account, Ticket = ticket, Since = now });
         return false;
     }
+
+    /// <summary>Drops tickets that have waited since before <paramref name="oldest"/>: their player never came.</summary>
+    public void Expire(TimeSpan oldest) => _waiting.RemoveAll(w => w.Since < oldest);
 
     public void Forget(int actor)
     {
@@ -257,7 +92,6 @@ internal sealed class TicketMatcher<T>
         {
             _nonceOfActor.Remove(actor);
             _actorOfNonce.Remove(key);
-            _pending.Remove(key);
         }
     }
 
@@ -265,7 +99,7 @@ internal sealed class TicketMatcher<T>
     {
         _actorOfNonce.Clear();
         _nonceOfActor.Clear();
-        _pending.Clear();
+        _waiting.Clear();
     }
 }
 

@@ -35,6 +35,7 @@ internal sealed class HostAuthority : MonoBehaviourPunCallbacks
     private const int ReasonWrongPassword = 1;
     private const int ReasonBanned = 2;
     internal const int ReasonNotVerified = 3;
+    internal const int ReasonAccountInUse = 4;
 
     private static readonly HashSet<string> Banned = new();
     private static HostAuthority? _instance;
@@ -193,6 +194,11 @@ internal sealed class HostAuthority : MonoBehaviourPunCallbacks
         {
             headerText = Text.NotVerifiedHeader;
             bodyText = Text.NotVerifiedBody;
+        }
+        else if (reason == ReasonAccountInUse)
+        {
+            headerText = Text.NotVerifiedHeader;
+            bodyText = Text.AccountInUseBody;
         }
     }
 }

@@ -86,9 +86,13 @@ FRIEND_UNREACHABLE.BODY_UNNAMED	A friend got no answer from your PC on UDP {firs
 WRONG_PASSWORD.BODY	The lobby password you entered is not correct.
 BANNED.BODY	The host has banned you from this game.
 NOT_VERIFIED.BODY	Steam did not confirm to the host that this account owns R.E.P.O. Make sure Steam is running and that you and the host have the latest Haulnet.
+ACCOUNT_IN_USE.BODY	This Steam account is already playing in this game. If your game crashed, wait a minute and join again.
 OWNERSHIP.REFUSED	{player} was removed: Steam did not confirm that this account owns R.E.P.O.
 OWNERSHIP.NO_TICKET	{player} was removed: their game sent no proof of ownership (no Steam, or an older Haulnet).
+OWNERSHIP.IN_USE	{player} was removed: their Steam account is already in this game.
 OWNERSHIP.UNCHECKED	{player} joined, but Steam did not answer the ownership check in time.
+OWNERSHIP.NO_LOBBY	{player} joined unchecked: this game has no working Steam lobby, so Haulnet could not ask Steam about them.
+OWNERSHIP.OFF	The ownership check failed and is off for this game. Players can still join, but Haulnet does not check whether they own R.E.P.O. Details are in BepInEx/LogOutput.log.
 INCOMPATIBLE.BODY	Haulnet is not compatible with this game version yet. You are playing through Photon Cloud as usual.
 
 # Lobby status line under "Press T to chat"
