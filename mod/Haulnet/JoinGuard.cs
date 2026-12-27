@@ -83,9 +83,9 @@ internal sealed class JoinGuard : MonoBehaviourPunCallbacks
         Plugin.Log.LogWarning(body);
         try
         {
-            if (SemiFunc.MenuLevel() && MenuManager.instance != null)
+            if (SemiFunc.MenuLevel())
             {
-                MenuManager.instance.PagePopUp(Text.FriendFailedHeader, Popups.Accent, body, Text.Ok, richText: false);
+                Popups.Queue(Text.FriendFailedHeader, body);
             }
         }
         catch (Exception e)

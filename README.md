@@ -106,8 +106,10 @@ flowchart LR
   the public list lives in [haulnet-servers](https://github.com/haulnet/haulnet-servers).
 - In a Haulnet game the host's Haulnet asks Steam whether each player who joins owns R.E.P.O., as Photon Cloud does
   for its games. The player's Haulnet sends the host a Steam ticket, encrypted so that only the host can read it,
-  and cancels it once Steam has answered. A player Steam does not confirm, or whose game sends no ticket within 45
-  seconds, is removed with an explanation. If Steam does not answer, the player stays and the host is told.
+  and cancels it once Steam has answered. A ticket Steam does not accept is asked for again, twice at most. A player
+  Steam does not confirm, or whose game sends no ticket, is removed with an explanation: after 45 seconds, or 90 if
+  their Haulnet has announced a ticket. If Steam does not answer, or the ticket cannot reach the host, the player stays
+  and the host is told.
 
 Haulnet never changes game files or system settings. Its settings are in `BepInEx/config/haulnet.repo.cfg`. Uninstall
 it through your mod manager or delete `BepInEx/plugins/Haulnet` for a manual install.

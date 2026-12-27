@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using ExitGames.Client.Photon;
@@ -50,7 +49,6 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
     private static readonly ConcurrentQueue<(ulong User, int Response, bool Shared)> Answers = new();
     private static readonly OwnershipHost Host = new(new HostPort());
     private static readonly OwnershipPlayer<AuthTicket> Joining = new(new PlayerPort());
-    private static readonly List<string> Notices = new();
 
     private static RSA? _key;
     private static string _keyText = "";
@@ -174,7 +172,6 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
 
         TickJoining();
-        ShowNotices();
     }
 
     private static void OnEvent(EventData photonEvent)
@@ -220,7 +217,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
 
         _off = true;
         Plugin.Log.LogError($"Ownership check is off for this game: {why}. Players can join without it. {e}");
-        Notices.Add(Text.OwnershipOffBody);
+        Popups.Queue(Text.OwnershipHeader, Text.OwnershipOffBody);
         try
         {
             LobbyData.ClearOwnershipKey(LobbyData.CurrentLobby());
@@ -299,25 +296,6 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
     }
 
-    private static void ShowNotices()
-    {
-        if (Notices.Count == 0 || !SemiFunc.MenuLevel() || MenuManager.instance == null)
-        {
-            return; // during a level the notice waits for the next menu
-        }
-
-        var body = string.Join("\n\n", Notices);
-        Notices.Clear();
-        try
-        {
-            MenuManager.instance.PagePopUp(Text.OwnershipHeader, Popups.Accent, body, Text.Ok, richText: false);
-        }
-        catch (Exception e)
-        {
-            Plugin.Log.LogWarning($"Could not show popup: {e.Message}");
-        }
-    }
-
     private sealed class HostPort : IOwnershipHostPort
     {
         public bool Begin(ulong account, byte[] ticket)
@@ -351,7 +329,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         {
             var name = Name(actor);
             Plugin.Log.LogWarning($"Ownership: removing {name} ({cause}).");
-            Notices.Add(cause switch
+            Popups.Queue(Text.OwnershipHeader, cause switch
             {
                 RefusalCause.NoTicket => Text.OwnershipNoTicketBody(name),
                 RefusalCause.AccountInUse => Text.OwnershipInUseBody(name),
@@ -368,7 +346,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         {
             var name = Name(actor);
             Plugin.Log.LogWarning($"Ownership: {name} stays unchecked ({cause}).");
-            Notices.Add(cause == UncheckedCause.NoLobby ? Text.OwnershipNoLobbyBody(name) : Text.OwnershipUncheckedBody(name));
+            Popups.Queue(Text.OwnershipHeader, cause == UncheckedCause.NoLobby ? Text.OwnershipNoLobbyBody(name) : Text.OwnershipUncheckedBody(name));
         }
 
         private static string Name(int actor) =>
