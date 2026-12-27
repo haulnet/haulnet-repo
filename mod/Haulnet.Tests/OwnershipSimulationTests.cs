@@ -100,15 +100,15 @@ public class SimulatedUnlicensedPlayersTests : OwnershipSimulationTests
 
 public class SimulatedSteamTroubleTests : OwnershipSimulationTests
 {
-    /// <summary>Steam down on one side or the other, or the host without a lobby: nobody with the mod is removed.</summary>
+    /// <summary>Steam down on one side or the other, or the host without a lobby or deaf to it: nobody with the mod is removed.</summary>
     [Theory]
     [MemberData(nameof(Seeds))]
     public void SteamTroubleRemovesNoLicensedPlayer(int firstSeed)
     {
         for (var seed = firstSeed; seed < firstSeed + Runs; seed++)
         {
-            var world = new World(seed) { SteamAnswers = seed % 3 != 0, HostHasLobby = seed % 3 != 1 };
-            if (seed % 3 == 2)
+            var world = new World(seed) { SteamAnswers = seed % 4 != 0, HostHasLobby = seed % 4 != 1, HostHearsLobby = seed % 4 != 3 };
+            if (seed % 4 == 2)
             {
                 world.HostHangsAt = world.Random.Next(0, 30);
             }

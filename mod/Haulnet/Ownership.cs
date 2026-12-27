@@ -113,6 +113,9 @@ internal static class OwnershipCrypto
 {
     public const string ChatPrefix = "HAULNET|own|1|";
 
+    /// <summary>The host's message to itself: does lobby chat reach it?</summary>
+    public const string PingChat = "HAULNET|own|ping";
+
     private const int KeyBits = 2048;
     private const int OaepSha1Overhead = 2 * 20 + 2;
     private const int AccountBytes = 8;

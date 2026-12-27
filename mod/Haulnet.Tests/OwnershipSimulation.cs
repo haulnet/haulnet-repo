@@ -54,6 +54,7 @@ internal sealed class World : IOwnershipHostPort
     public bool JunkSender { get; set; }
     public bool SteamAnswers { get; set; } = true;
     public bool HostHasLobby { get; set; } = true;
+    public bool HostHearsLobby { get; set; } = true;
     public double? HostHangsAt { get; set; }
     public string Story => string.Join("\n", _story);
     public int LiveTickets => _tickets.Count(t => !t.Cancelled);
@@ -178,6 +179,11 @@ internal sealed class World : IOwnershipHostPort
         {
             Assert.True(OwnershipCrypto.TryDecryptChat(Key, text, out var payload));
             Assert.True(OwnershipCrypto.TryUnpack(payload, out var nonce, out _, out var ticket));
+            if (!HostHearsLobby)
+            {
+                return;
+            }
+
             Tell($"ticket {BitConverter.ToInt32(ticket)} of player {joiner.Actor} reaches the host");
             _host.TicketArrived(joiner.Account, nonce, ticket, joiner.Account == HostAccount, HostNow);
         },
@@ -215,6 +221,14 @@ internal sealed class World : IOwnershipHostPort
     public void End(ulong account) => _sessions.Remove(account);
 
     public void Confirm(int actor) => ToPlayer(actor, "confirmed", j => j.Side.Confirmed());
+
+    public void PingLobby()
+    {
+        if (HostHearsLobby)
+        {
+            ToHost(() => _host.LobbyHeard(HostNow), Random.NextDouble() * 3);
+        }
+    }
 
     public void AskAgain(int actor) => ToPlayer(actor, null, j => j.Side.AskedAgain());
 

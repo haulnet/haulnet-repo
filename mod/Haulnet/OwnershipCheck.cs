@@ -170,7 +170,7 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         _nextTick = Time.unscaledTime + 1f;
         if (Hosting)
         {
-            Guard(() => Host.Tick(Now, LobbyReady()));
+            Guard(() => Host.Tick(Now, LobbyHasKey()));
         }
 
         TickJoining();
@@ -244,8 +244,8 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
         }
     }
 
-    /// <summary>Players can deliver a ticket: the lobby of this game is ours and carries our key.</summary>
-    private static bool LobbyReady()
+    /// <summary>The lobby of this game is ours and carries our key.</summary>
+    private static bool LobbyHasKey()
     {
         var lobby = LobbyData.CurrentLobby();
         return _keyText.Length > 0 && lobby.Id.IsValid && lobby.IsOwnedBy(SteamClient.SteamId)
@@ -254,6 +254,16 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
 
     private static void OnChat(Lobby lobby, Friend friend, string message)
     {
+        if (message == OwnershipCrypto.PingChat)
+        {
+            if (friend.Id == SteamClient.SteamId && Hosting)
+            {
+                Host.LobbyHeard(Now);
+            }
+
+            return;
+        }
+
         if (!OwnershipCrypto.IsTicketChat(message) || !Hosting || _key == null || !lobby.IsOwnedBy(SteamClient.SteamId))
         {
             return;
@@ -328,6 +338,8 @@ internal sealed class OwnershipCheck : MonoBehaviourPunCallbacks
             Plugin.Log.LogInfo($"Ownership: Steam confirmed {Name(actor)}.");
             Raise(ConfirmedEvent, actor);
         }
+
+        public void PingLobby() => LobbyData.CurrentLobby().SendChatString(OwnershipCrypto.PingChat);
 
         public void AskAgain(int actor)
         {

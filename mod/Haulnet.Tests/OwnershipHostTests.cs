@@ -35,9 +35,9 @@ public class OwnershipHostTests
     public void NoSignOfTheModIsRemovedAfter45Seconds()
     {
         _host.Entered(2, Now);
-        Run(44);
+        Run(45);
         Assert.Empty(_port.Log);
-        Run(2);
+        Run(2); // the time starts with the first ping that came back
         Assert.Equal(new[] { "remove 2 NoTicket" }, _port.Log);
         Run(600);
         Assert.Single(_port.Log); // once
@@ -47,7 +47,7 @@ public class OwnershipHostTests
     public void ReportedInPlayerGets90SecondsAndAReminder()
     {
         Join(2);
-        Run(89);
+        Run(90);
         Assert.Equal(new[] { "again 2" }, _port.Log);
         Run(2);
         Assert.Equal(new[] { "again 2", "remove 2 NoTicket" }, _port.Log);
@@ -159,6 +159,54 @@ public class OwnershipHostTests
         Assert.Equal(new[] { "unchecked 2 NoLobby", "unchecked 3 NoLobby" }, _port.Log.OrderBy(l => l));
     }
 
+    /// <summary>Found in the game 2026-12-27: the lobby shows its data, but its chat does not reach the host.</summary>
+    [Fact]
+    public void WhenTheHostHearsNothingNobodyIsRemoved()
+    {
+        _port.Deaf = true;
+        Join(2);
+        Run(600);
+        Assert.Equal(new[] { "unchecked 2 NoLobby" }, _port.Log);
+    }
+
+    [Fact]
+    public void LobbyThatGoesSilentWhileAPlayerWaitsRemovesNobody()
+    {
+        Join(2);
+        Run(20);
+        _port.Deaf = true;
+        Run(600);
+        Assert.Equal(new[] { "again 2", "unchecked 2 NoLobby" }, _port.Log);
+    }
+
+    [Fact]
+    public void OneLostPingChangesNothing()
+    {
+        _host.Entered(2, Now);
+        Run(5);
+        _port.Deaf = true;
+        Run(10);
+        _port.Deaf = false;
+        Run(30);
+        Assert.Empty(_port.Log);
+        Run(2);
+        Assert.Equal(new[] { "remove 2 NoTicket" }, _port.Log);
+    }
+
+    [Fact]
+    public void PingsOnlyWhileSomebodyWaits()
+    {
+        Run(60);
+        Assert.Equal(0, _port.Pings);
+        Join(2);
+        Run(20);
+        Assert.Equal(2, _port.Pings);
+        Ticket(2, Alice);
+        _host.Answered(Alice, OwnershipHost.ResponseOk, Now);
+        Run(60);
+        Assert.Equal(2, _port.Pings);
+    }
+
     [Fact]
     public void TimeStartsWhenTheLobbyIsReady()
     {
@@ -211,7 +259,7 @@ public class OwnershipHostTests
         _host.Answered(Alice, OwnershipHost.ResponseOk, Now);
         Join(3);
         Ticket(3, Alice);
-        Run(91);
+        Run(92);
         Assert.Equal("remove 3 AccountInUse", _port.Log.Last());
         Assert.DoesNotContain(_port.Log, l => l.Contains(" 2") && l.StartsWith("remove"));
     }
@@ -284,7 +332,8 @@ public class OwnershipHostTests
     public void RemovedPlayerWhoStaysIsLeftAlone()
     {
         Join(2);
-        Run(91);
+        Run(92);
+        Assert.Equal("remove 2 NoTicket", _port.Log.Last());
         _port.Log.Clear();
         Ticket(2, Alice);
         Run(600);
@@ -330,7 +379,12 @@ public class OwnershipHostTests
         for (var i = 0; i < seconds; i++)
         {
             _now++;
+            var pings = _port.Pings;
             _host.Tick(Now, lobbyReady);
+            if (_port.Pings > pings && !_port.Deaf)
+            {
+                _host.LobbyHeard(Now);
+            }
         }
     }
 
@@ -338,6 +392,8 @@ public class OwnershipHostTests
     {
         public readonly List<string> Log = new();
         public bool BeginWorks = true;
+        public bool Deaf;
+        public int Pings;
 
         public bool Begin(ulong account, byte[] ticket)
         {
@@ -346,6 +402,7 @@ public class OwnershipHostTests
         }
 
         public void End(ulong account) => Log.Add("end " + Name(account));
+        public void PingLobby() => Pings++;
         public void Confirm(int actor) => Log.Add($"confirm {actor}");
         public void AskAgain(int actor) => Log.Add($"again {actor}");
         public void Remove(int actor, RefusalCause cause) => Log.Add($"remove {actor} {cause}");

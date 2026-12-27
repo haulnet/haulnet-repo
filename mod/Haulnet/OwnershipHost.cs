@@ -23,7 +23,7 @@ internal enum UncheckedCause
     /// <summary>A ticket came, but Steam gave no usable answer.</summary>
     SteamSilent,
 
-    /// <summary>The host has no Steam lobby with its key, so no player can deliver a ticket.</summary>
+    /// <summary>The host has no Steam lobby with its key, or hears nothing from it: no ticket can arrive.</summary>
     NoLobby,
 }
 
@@ -38,6 +38,9 @@ internal interface IOwnershipHostPort
 
     /// <summary>Tells the player that Steam confirmed them, so their mod cancels the ticket.</summary>
     void Confirm(int actor);
+
+    /// <summary>Sends a lobby chat message to the host itself; <see cref="OwnershipHost.LobbyHeard"/> when it arrives.</summary>
+    void PingLobby();
 
     /// <summary>Asks the player's mod for a new ticket.</summary>
     void AskAgain(int actor);
@@ -74,6 +77,12 @@ internal sealed class OwnershipHost
     /// <summary>A mod that reported in but sent no ticket for this long is asked once more: the chat may be lost.</summary>
     public static readonly TimeSpan ReminderAfter = TimeSpan.FromSeconds(30);
 
+    /// <summary>How often the host checks that lobby chat reaches it, while somebody is waiting.</summary>
+    public static readonly TimeSpan PingEvery = TimeSpan.FromSeconds(10);
+
+    /// <summary>The lobby counts as working for this long after the last ping came back: one ping may get lost.</summary>
+    public static readonly TimeSpan HeardFor = TimeSpan.FromSeconds(25);
+
     /// <summary>New tickets asked for after Steam refused one, before the player is removed.</summary>
     public const int MaxNewTickets = 2;
 
@@ -90,6 +99,8 @@ internal sealed class OwnershipHost
     private readonly TicketMatcher<Ticket> _matcher = new();
     private readonly Dictionary<int, Seat> _seats = new();
     private TimeSpan? _lobbySince;
+    private TimeSpan? _pingedAt;
+    private TimeSpan? _heardAt;
 
     public OwnershipHost(IOwnershipHostPort port) => _port = port;
 
@@ -146,7 +157,12 @@ internal sealed class OwnershipHost
         _seats.Clear();
         _matcher.Clear();
         _lobbySince = null;
+        _pingedAt = null;
+        _heardAt = null;
     }
+
+    /// <summary>The host's own ping came back through the lobby.</summary>
+    public void LobbyHeard(TimeSpan now) => _heardAt = now;
 
     /// <summary>A player's mod reported in (Photon event).</summary>
     public void NonceArrived(int actor, byte[] nonce, TimeSpan now)
@@ -208,12 +224,22 @@ internal sealed class OwnershipHost
         }
     }
 
-    /// <param name="lobbyReady">Players can deliver a ticket: the host's Steam lobby carries its key.</param>
-    public void Tick(TimeSpan now, bool lobbyReady)
+    /// <param name="lobbyHasKey">The host's Steam lobby carries its key.</param>
+    public void Tick(TimeSpan now, bool lobbyHasKey)
     {
-        _lobbySince = lobbyReady ? _lobbySince ?? now : null;
         _matcher.Expire(now - TicketDeadline);
-        foreach (var seat in _seats.Values.Where(s => s.State == State.Waiting).ToList())
+        var waiting = _seats.Values.Where(s => s.State == State.Waiting).ToList();
+        if (waiting.Count > 0 && lobbyHasKey && !(now - _pingedAt < PingEvery))
+        {
+            _pingedAt = now;
+            _port.PingLobby();
+        }
+
+        // The key alone proves little: Steam shows a lobby's data also to a host who no longer hears its chat (seen in
+        // the game 2026-12-27 after another copy on the same account had left the lobby). No player is removed for a
+        // ticket the host could not have received.
+        _lobbySince = lobbyHasKey && now - _heardAt < HeardFor ? _lobbySince ?? now : null;
+        foreach (var seat in waiting)
         {
             Judge(seat, now);
         }
