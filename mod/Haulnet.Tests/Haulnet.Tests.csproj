@@ -28,6 +28,9 @@
     <Compile Include="..\Haulnet\ServerName.cs" Link="ServerName.cs" />
     <Compile Include="..\Haulnet\RegistryList.cs" Link="RegistryList.cs" />
     <Compile Include="..\Haulnet\Ownership.cs" Link="Ownership.cs" />
+    <Compile Include="..\Haulnet\KnownServer.cs" Link="KnownServer.cs" />
+    <Compile Include="..\Haulnet\RecentList.cs" Link="RecentList.cs" />
+    <Compile Include="..\Haulnet\ScrollMath.cs" Link="ScrollMath.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Haulnet\Localization\*.tsv" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- What a release is made from (PackagingInputsTests). -->

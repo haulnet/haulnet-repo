@@ -25,7 +25,7 @@ namespace Haulnet;
 /// <item><c>MenuPageRegions.Start</c> prefix: clear the previous choice before the page connects to Photon;
 /// postfix: add the tabs and rows. The page instantiates its region rows only after Photon answers, from
 /// <c>transformStartPosition</c> downwards, 32 units apart, into the same parent; both tabs share that space and
-/// the hidden tab's rows are inactive.</item>
+/// the hidden tab's rows are inactive. Scrolling is <see cref="RegionScroll"/>'s part.</item>
 /// <item><c>MenuPageRegions.PickRegion</c> prefix: Haulnet rows carry codes <c>haulnet:*</c>, handled here.</item>
 /// <item><c>MenuTextInput.Update</c> postfix: Ctrl+V in our popups (the game's text field has no paste) and the
 /// format hint in the empty address field (it has no placeholder either).</item>
@@ -59,7 +59,7 @@ internal static class WherePage
     private static readonly Color Grey = new(0.6f, 0.6f, 0.6f);
 
     // Game internals: MenuPageRegions.type (internal enum), MenuElementRegion.regionCode,
-    // MenuTextInput.textCurrent / InputTextSet, MenuScrollBox.RecalculateScrollHeight.
+    // MenuTextInput.textCurrent / InputTextSet.
     // Null when a game update renamed them; Apply then leaves the hooks that use them off.
     private static readonly FieldInfo? PageTypeField = AccessTools.Field(typeof(MenuPageRegions), "type");
     private static readonly AccessTools.FieldRef<MenuElementRegion, string>? RegionCode =
@@ -67,7 +67,6 @@ internal static class WherePage
     private static readonly AccessTools.FieldRef<MenuTextInput, string>? TextCurrent =
         GameAccess.FieldRef<MenuTextInput, string>("textCurrent", "Ctrl+V and the address hint in Haulnet popups are off");
     private static readonly MethodInfo? InputTextSet = AccessTools.Method(typeof(MenuTextInput), "InputTextSet");
-    private static readonly MethodInfo? RecalculateScroll = AccessTools.Method(typeof(MenuScrollBox), "RecalculateScrollHeight");
 
     private static readonly List<Row> Rows = new();
     private static readonly List<GameObject> HaulnetObjects = new();
@@ -83,6 +82,7 @@ internal static class WherePage
     private static MenuButton? _tabHaulnet;
     private static MenuButton? _tabPhoton;
     private static bool _photonTab;
+    private static int _photonRowsPlaced;
     private static MenuElementRegion? _addressRow;
     // The text field of the popup Haulnet has open (Ctrl+V, hint), and the hint drawn while it is empty.
     private static MenuTextInput? _popupInput;
@@ -96,10 +96,12 @@ internal static class WherePage
     private static string _typedText = "";
     private static bool _continuing;
     private static bool _busy;
-    private static float _reorderedAt = float.NegativeInfinity;
 
     // Position of each city in the last ranking of this game session: the next opening starts in that order.
     private static readonly Dictionary<string, int> LastCityRank = new(StringComparer.Ordinal);
+
+    // The same for the saved and recent servers, by address.
+    private static readonly Dictionary<string, int> LastKnownRank = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>False when the game's region page changed and Haulnet cannot offer its places to play.</summary>
     public static bool Available { get; private set; }
@@ -174,11 +176,9 @@ internal static class WherePage
         _contentStartLocal = parent.InverseTransformPoint(contentStart);
         _listStartLocal = parent.InverseTransformPoint(tabPos);
 
-        // The scroll box may switch rows on and off by visibility; the tabs decide visibility here.
-        if (page.menuScrollBox != null)
-        {
-            page.menuScrollBox.disableHiddenChildren = false;
-        }
+        _photonRowsPlaced = 0;
+        // Ours must scroll before Photon answered.
+        RegionScroll.Attach(page.menuScrollBox);
 
         var tabsMade = MakeTabs(page, parent, tabPos);
         if (tabsMade)
@@ -192,7 +192,6 @@ internal static class WherePage
 
             BuildHaulnetRows(page, sectionTitles: false);
             ShowTab(Plugin.Settings.LastTabPhoton, save: false);
-            Plugin.Runner.StartCoroutine(KeepTabs(page));
         }
         else
         {
@@ -206,16 +205,7 @@ internal static class WherePage
             page.scrollCanvasGroup.alpha = 1f;
         }
 
-        // MenuPageRegions.GetRegions enables the scroll box only after the Photon rows are in; until then its Update
-        // does not run and the HAULNET list cannot scroll (haulnet-repo #46). Enabling it now makes its Start run on
-        // the next frame; Start measures hidden rows too, so the visible ones are measured again after it. The game's
-        // own enable later changes nothing.
-        if (page.menuScrollBox != null && !page.menuScrollBox.enabled)
-        {
-            page.menuScrollBox.enabled = true;
-            Plugin.Runner.StartCoroutine(RecalculateNextFrame());
-        }
-
+        Plugin.Runner.StartCoroutine(WatchPhotonRows(page, tabsMade));
         Plugin.Runner.StartCoroutine(Registry.Refresh(changed =>
         {
             if (changed && _page == page && page != null)
@@ -224,6 +214,11 @@ internal static class WherePage
                 if (tabsMade)
                 {
                     ShowTab(_photonTab, save: false);
+                }
+                else
+                {
+                    _photonRowsPlaced = 0; // Our list may have grown or shrunk: the Photon rows start elsewhere.
+                    PlacePhotonRows(page);
                 }
             }
         }));
@@ -253,7 +248,7 @@ internal static class WherePage
 
         // The player's own places come first and the public cities, which can be a long list, last: nobody should
         // scroll past every city to type an address or reach their own server. Ranking by ping only swaps places
-        // among the city rows (ReorderCities), so it is unaffected.
+        // among the saved and recent rows and among the city rows (Reorder), so it is unaffected.
         var elements = new List<MenuElementRegion>();
         if (IsHostFlow(page))
         {
@@ -277,7 +272,12 @@ internal static class WherePage
         }
 
         var registryAddresses = Registry.Cities.SelectMany(c => c.Servers).Select(s => s.Address).ToList();
-        foreach (var known in KnownServers.All())
+        var knownServers = KnownServers.All()
+            .Select((known, index) => (known, index))
+            .OrderBy(x => LastKnownRank.TryGetValue(RankKey(x.known.Address), out var rank) ? rank : int.MaxValue)
+            .ThenBy(x => x.index)
+            .Select(x => x.known);
+        foreach (var known in knownServers)
         {
             if (registryAddresses.Any(a => a.SameAs(known.Address)) || (local != null && known.Address.SameAs(loopback)))
             {
@@ -286,6 +286,7 @@ internal static class WherePage
 
             var row = new Row(known.Display, known.Address, null) { SavedName = known.Name };
             row.Element = AddRow(page, parent, ref pos, CodeRow + Rows.Count, known.Display, Text.Checking, Grey);
+            row.Place = ((RectTransform)row.Element.transform).anchoredPosition;
             Rows.Add(row);
             elements.Add(row.Element);
         }
@@ -503,7 +504,7 @@ internal static class WherePage
         StyleTab(_tabHaulnet, !photon);
         StyleTab(_tabPhoton, photon);
         ApplyPhotonVisibility();
-        Recalculate();
+        RegionScroll.Recalculate(toTop: save);
     }
 
     private static void StyleTab(MenuButton? tab, bool selected)
@@ -518,8 +519,8 @@ internal static class WherePage
         tab.colorClick = Popups.Accent;
     }
 
-    /// <summary>The game adds its region rows later; keep them on the Photon tab only.</summary>
-    private static IEnumerator KeepTabs(MenuPageRegions page)
+    /// <summary>The game adds its region rows later, one by one: put each in its place and on the Photon tab only.</summary>
+    private static IEnumerator WatchPhotonRows(MenuPageRegions page, bool tabs)
     {
         var lastCount = -1;
         while (page != null && _page == page)
@@ -528,13 +529,58 @@ internal static class WherePage
             if (count != lastCount)
             {
                 lastCount = count;
-                ApplyPhotonVisibility();
-                Recalculate();
+                PlacePhotonRows(page);
+                if (tabs)
+                {
+                    ApplyPhotonVisibility();
+                }
+
+                RegionScroll.Recalculate();
             }
 
             yield return null;
         }
     }
+
+    /// <summary>
+    /// <c>MenuPageRegions.GetRegions</c> reads the list's start position once, in world space, and counts down from it
+    /// for every row. In the unmodded game the list cannot move meanwhile; here the player may scroll it, and the rows
+    /// ended up on top of each other or with gaps (haulnet-repo #68). So each new row gets the place the game means,
+    /// relative to the list.
+    /// </summary>
+    private static void PlacePhotonRows(MenuPageRegions page)
+    {
+        var start = page.transformStartPosition;
+        var step = start.parent.InverseTransformVector(new Vector3(0f, RowStep, 0f));
+        var index = 0;
+        foreach (Transform child in start.parent)
+        {
+            if (!IsPhotonRow(child))
+            {
+                continue;
+            }
+
+            if (index >= _photonRowsPlaced)
+            {
+                child.localPosition = start.localPosition - step * index;
+                // A row that has already started springs to the place it read then (see Reorder).
+                var animations = child.GetComponent<MenuElementAnimations>();
+                if (animations != null)
+                {
+                    animations.UIAniNewInitialPosition(((RectTransform)child).anchoredPosition);
+                }
+            }
+
+            index++;
+        }
+
+        _photonRowsPlaced = index;
+    }
+
+    /// <summary>A region row made by the game, not the list's template and not one of ours.</summary>
+    private static bool IsPhotonRow(Transform child) =>
+        !Untouched.Contains(child) && child.GetComponent<MenuElementRegion>() is { } region
+        && !(RegionCode!(region) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal);
 
     private static void ApplyPhotonVisibility()
     {
@@ -546,8 +592,7 @@ internal static class WherePage
 
         foreach (Transform child in page.transformStartPosition.parent)
         {
-            var region = child.GetComponent<MenuElementRegion>();
-            if (region != null && !Untouched.Contains(child) && !(RegionCode!(region) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal))
+            if (IsPhotonRow(child))
             {
                 child.gameObject.SetActive(_photonTab);
             }
@@ -561,32 +606,7 @@ internal static class WherePage
 
     // The page's coroutine fades its list in once Photon answered (alpha goes up); until then loading is shown.
     private static bool LoadingFinished(MenuPageRegions page) =>
-        page.transformStartPosition.parent.Cast<Transform>()
-            .Any(t => !Untouched.Contains(t) && t.GetComponent<MenuElementRegion>() is { } r && !(RegionCode!(r) ?? "").StartsWith(CodePrefix, StringComparison.Ordinal));
-
-    private static IEnumerator RecalculateNextFrame()
-    {
-        yield return null;
-        Recalculate();
-    }
-
-    private static void Recalculate()
-    {
-        var box = _page != null ? _page.menuScrollBox : null;
-        if (box == null || RecalculateScroll == null)
-        {
-            return;
-        }
-
-        try
-        {
-            RecalculateScroll.Invoke(box, new object[] { false });
-        }
-        catch (Exception e)
-        {
-            Plugin.Log.LogDebug($"Scroll height not recalculated: {e.Message}");
-        }
-    }
+        page.transformStartPosition.parent.Cast<Transform>().Any(IsPhotonRow);
 
     // ---------- Checking servers ----------
 
@@ -649,12 +669,17 @@ internal static class WherePage
         Plugin.Log.LogInfo($"Region page: {servers} server check(s) in {(Time.realtimeSinceStartup - started) * 1000:F0} ms, {answered} answered.");
         try
         {
-            ReorderCities(rows);
+            var moved = ReorderKnown(rows);
+            moved |= ReorderCities(rows);
+            if (moved)
+            {
+                RegionScroll.Recalculate();
+            }
         }
         catch (Exception e)
         {
             // Game internals (MenuElementAnimations) changed: the rows keep the list's order and still work.
-            Plugin.Log.LogError($"Region page: could not order the cities ({e.Message}); they stay in the list's order.");
+            Plugin.Log.LogError($"Region page: could not order the servers ({e.Message}); they stay in the list's order.");
         }
     }
 
@@ -662,35 +687,67 @@ internal static class WherePage
     /// Moves the city rows into ranking order once every city has its result (ADR 0024). The rows trade places;
     /// their codes stay, so a click still reaches the right city.
     /// </summary>
-    private static void ReorderCities(List<Row> rows)
+    private static bool ReorderCities(List<Row> rows)
     {
         var cityRows = rows.Where(r => r.City != null).ToList();
-        if (cityRows.Count == 0 || cityRows.Any(r => r.Element == null))
+        var order = ServerRanking.OrderCities(cityRows.Select(r => (r.Outcome, r.Score)).ToList());
+        if (!Reorder(cityRows, order, LastCityRank, r => r.City!.Id))
         {
-            return; // Page closed or rows rebuilt meanwhile.
+            return false;
         }
 
-        var order = ServerRanking.OrderCities(cityRows.Select(r => (r.Outcome, r.Score)).ToList());
-        LastCityRank.Clear();
+        Plugin.Log.LogInfo("Region page: cities ranked " + string.Join(", ", order.Select(i => cityRows[i].City!.Id)) + ".");
+        return true;
+    }
+
+    /// <summary>Puts the saved and recent servers in order of ping, those that cannot be joined last (ADR 0037).</summary>
+    private static bool ReorderKnown(List<Row> rows)
+    {
+        // "This PC" is not among the checked rows: its status is known before it is added.
+        var knownRows = rows.Where(r => r.City == null).ToList();
+        var order = ServerRanking.OrderKnown(knownRows.Select(r => r.Status).ToList());
+        if (!Reorder(knownRows, order, LastKnownRank, r => RankKey(r.Address!.Value)))
+        {
+            return false;
+        }
+
+        Plugin.Log.LogInfo("Region page: saved and recent servers ranked " + string.Join(", ", order.Select(i => knownRows[i].Address!.Value.Display)) + ".");
+        return true;
+    }
+
+    private static string RankKey(ServerAddress address) => $"{address.Host}|{address.EffectivePort}";
+
+    /// <summary>
+    /// Hands the rows' places out in the new order and remembers it for the next opening. False when nothing moved.
+    /// </summary>
+    private static bool Reorder(List<Row> rows, List<int> order, Dictionary<string, int> lastRank, Func<Row, string> key)
+    {
+        if (rows.Any(r => r.Element == null))
+        {
+            return false; // Page closed or rows rebuilt meanwhile.
+        }
+
+        lastRank.Clear();
         for (var rank = 0; rank < order.Count; rank++)
         {
-            LastCityRank[cityRows[order[rank]].City!.Id] = rank;
+            lastRank[key(rows[order[rank]])] = rank;
         }
 
-        if (order.Select((cityIndex, rank) => cityIndex == rank).All(same => same))
+        if (order.Select((rowIndex, rank) => rowIndex == rank).All(same => same))
         {
-            return;
+            return false;
         }
 
         // The rows were placed top to bottom in this order; hand those places out in the new order. A row's
         // MenuElementAnimations springs it to the place it read in its Start, so the new place is set on the row
         // (for a row whose Start has not run yet: hidden tab) and given to the game's UIAniNewInitialPosition (for a
         // row already started, which then slides there).
-        var places = cityRows.Select(r => r.Place).ToList();
+        var places = rows.Select(r => r.Place).ToList();
         for (var rank = 0; rank < order.Count; rank++)
         {
-            var row = cityRows[order[rank]];
+            var row = rows[order[rank]];
             row.Place = places[rank];
+            row.MovedAt = Time.realtimeSinceStartup;
             ((RectTransform)row.Element.transform).anchoredPosition = row.Place;
             var animations = row.Element.GetComponent<MenuElementAnimations>();
             if (animations != null)
@@ -699,9 +756,7 @@ internal static class WherePage
             }
         }
 
-        _reorderedAt = Time.realtimeSinceStartup;
-        Recalculate();
-        Plugin.Log.LogInfo("Region page: cities ranked " + string.Join(", ", order.Select(i => cityRows[i].City!.Id)) + ".");
+        return true;
     }
 
     /// <summary>
@@ -866,11 +921,16 @@ internal static class WherePage
         }
 
         var row = Rows[index];
+        if (Time.realtimeSinceStartup - row.MovedAt < ReorderClickGuardSeconds)
+        {
+            return; // The rows just moved under the pointer.
+        }
+
         if (row.City != null)
         {
-            if (!row.Shown || Time.realtimeSinceStartup - _reorderedAt < ReorderClickGuardSeconds)
+            if (!row.Shown)
             {
-                return; // Still checking its servers, or the rows just moved under the pointer.
+                return; // Still checking its servers.
             }
 
             if (row.Chosen == null)
@@ -1323,8 +1383,13 @@ internal static class WherePage
         /// <summary>City row: score of the chosen server (ping plus stability penalty).</summary>
         public int Score { get; set; }
 
-        /// <summary>City row: its place in the list (anchored position), handed to another city when ranked.</summary>
+        /// <summary>
+        /// City, saved or recent row: its place in the list (anchored position), handed to another row when ranked.
+        /// </summary>
         public Vector2 Place { get; set; }
+
+        /// <summary>When the ranking last moved this row or its neighbours.</summary>
+        public float MovedAt { get; set; } = float.NegativeInfinity;
 
         public bool Shown { get; set; }
     }

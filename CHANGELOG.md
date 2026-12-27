@@ -13,6 +13,21 @@ adheres to [Semantic Versioning](https://semver.org/).
   sees why. This includes players on Haulnet 0.5.0 or older: everyone in a game needs this version or newer. If
   Steam does not answer, the player stays and the host sees a notice. Photon Cloud games are not affected.
 
+### Changed
+
+- Saved and recent servers are sorted by ping, like the cities below them. Servers that are full, updating or not
+  running come last.
+
+### Fixed
+
+- The HAULNET list stays where you scrolled it. Before, it kept jumping back to the top for a few seconds while the
+  Photon Cloud regions loaded, and once more when the cities were sorted by ping.
+- The regions on the PHOTON CLOUD tab no longer overlap, leave gaps or disappear when either list was scrolled while they
+  were loading.
+- A list short enough to fit has no scroll bar; scrolling it used to push the rows down.
+- A server on your own PC ("This PC", or `127.0.0.1` typed) is no longer added to the recent servers, where it stayed on
+  top of the list after the server had stopped. Entries written by older versions are not shown any more.
+
 ## [0.5.0] - 2026-12-20
 
 Bundled LuxonServer: v1.6.1 (was v1.5).

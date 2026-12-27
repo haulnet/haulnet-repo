@@ -56,9 +56,9 @@ regions, unchanged). The HAULNET tab lists, in this order:
 - + Server by address...: type host or host:port of a server you or a
   friend runs.
 - This PC: shown when a haulnet-server runs on your PC.
-- Your saved servers, then the servers you played on recently, one row
-  each with name or address; the right side shows the ping, "full",
-  "updating", or "—" when the server does not answer.
+- Your saved servers and the servers you played on recently, nearest
+  first, one row each with name or address; the right side shows the
+  ping, "full", "updating", or "—" when the server does not answer.
 - One row per city, e.g. Europe [Moscow]: Haulnet servers (official and
   community), with ping. Nobody needs to reach your PC there.
 

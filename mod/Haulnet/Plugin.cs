@@ -48,6 +48,7 @@ public sealed class Plugin : BaseUnityPlugin
         Runner = HaulnetRunner.Create();
         var harmony = _harmony;
         TryApply(nameof(WherePage), () => WherePage.Apply(harmony));
+        TryApply(nameof(RegionScroll), () => RegionScroll.Apply(harmony));
         TryApply(nameof(MenuIntegration), () => MenuIntegration.Apply(harmony));
         TryApply(nameof(HostAuthority), () => HostAuthority.Apply(harmony, Runner.gameObject));
         TryApply(nameof(JoinGuard), () => JoinGuard.Apply(harmony, Runner.gameObject));

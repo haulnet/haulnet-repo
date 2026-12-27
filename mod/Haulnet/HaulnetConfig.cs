@@ -35,7 +35,7 @@ internal sealed class HaulnetConfig
             "Servers",
             "Recent",
             "",
-            "Servers you played on recently (filled automatically, newest first, at most 5).");
+            "Servers you played on recently (filled automatically, newest first, at most 5; not one on this PC).");
 
         _lastAddress = config.Bind(
             "Servers",

@@ -129,4 +129,32 @@ public class ServerRankingTests
         });
         Assert.Equal(new List<int> { 2, 3, 0, 1 }, order);
     }
+
+    private static ServerStatus Answered(int pingMs) => new() { Resolved = true, HasStatus = true, AnswerMs = pingMs };
+
+    [Fact]
+    public void KnownServersAreOrderedByPingThenByWhatCanBeJoined()
+    {
+        var order = ServerRanking.OrderKnown(new List<ServerStatus?>
+        {
+            null, // 0: no result in time
+            new() { Resolved = false }, // 1: unknown name
+            Answered(210), // 2
+            new() { Resolved = true, HasStatus = true, AnswerMs = 5, Accepting = false }, // 3: full
+            new() { Resolved = true, HasStatus = true, AnswerMs = 5, Accepting = false, Draining = true }, // 4: updating
+            new() { Resolved = true, IcmpMs = 1 }, // 5: only the machine answered
+            Answered(27), // 6
+            new() { Resolved = true, HasStatus = true, AnswerMs = 1, GamePortClosed = true }, // 7: not running
+            Answered(-1), // 8: answers, ping unknown
+            Answered(99), // 9
+        });
+        Assert.Equal(new List<int> { 6, 9, 2, 8, 5, 3, 4, 0, 1, 7 }, order);
+    }
+
+    [Fact]
+    public void KnownServersInOneBucketKeepTheGivenOrder() =>
+        Assert.Equal(new List<int> { 2, 0, 1 }, ServerRanking.OrderKnown(new List<ServerStatus?> { Answered(58), Answered(51), Answered(49) }));
+
+    [Fact]
+    public void NoKnownServersIsFine() => Assert.Empty(ServerRanking.OrderKnown(new List<ServerStatus?>()));
 }
